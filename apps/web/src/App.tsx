@@ -210,20 +210,24 @@ export const App: React.FC = () => {
   };
 
   const handleApplyDeviceOptions = (newDevice: JoystickDeviceOption) => {
-    if (!doc) return;
-    const nextDoc: ActionMapsDocument = JSON.parse(JSON.stringify(doc));
-    const existingIndex = nextDoc.devices.findIndex(
-      d => d.type === 'joystick' && d.instance === newDevice.instance
-    );
-    if (existingIndex >= 0) {
-      nextDoc.devices[existingIndex] = newDevice;
-    } else {
-      nextDoc.devices.push(newDevice);
-    }
-    setDoc(nextDoc);
-    const nextMap = new Map(hardwareMapping);
-    nextMap.set(newDevice.instance, newDevice.instance);
-    setHardwareMapping(nextMap);
+    setDoc((prevDoc) => {
+      if (!prevDoc) return prevDoc;
+      const nextDoc: ActionMapsDocument = JSON.parse(JSON.stringify(prevDoc));
+      const existingIndex = nextDoc.devices.findIndex(
+        d => d.type === 'joystick' && d.instance === newDevice.instance
+      );
+      if (existingIndex >= 0) {
+        nextDoc.devices[existingIndex] = newDevice;
+      } else {
+        nextDoc.devices.push(newDevice);
+      }
+      return nextDoc;
+    });
+    setHardwareMapping((prevMap) => {
+      const nextMap = new Map(prevMap);
+      nextMap.set(newDevice.instance, newDevice.instance);
+      return nextMap;
+    });
   };
 
   // Load from local static /game-data.json
@@ -308,72 +312,91 @@ export const App: React.FC = () => {
   };
 
   // Export XML with device remapping applied
-  const handleExportXML = () => {
-    if (!doc) return;
+  const handleExportXML = (): string | null => {
+    if (!doc) return null;
     const xml = ActionMapsExporter.exportToXML(doc, hardwareMapping);
+    const fileName = `layout_${doc.profileName}_exported.xml`;
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `layout_${doc.profileName}_exported.xml`;
+    a.download = fileName;
     a.click();
     URL.revokeObjectURL(url);
+    return fileName;
   };
 
-  // Save modified binding inputs from modal (handles existing, unbound catalog, or newly created custom actions)
+  // Save modified binding inputs from modal or WebMCP (functional state update prevents batch/parallel overwrites)
   const handleSaveActionInputs = (mapName: string, actionName: string, inputs: BindingInput[], label?: string) => {
-    if (!doc) return;
-    const nextDoc: ActionMapsDocument = JSON.parse(JSON.stringify(doc));
-    if (!nextDoc.actionMaps[mapName]) {
-      nextDoc.actionMaps[mapName] = {
-        name: mapName,
-        actions: {}
-      };
-    }
-    if (!nextDoc.actionMaps[mapName].actions[actionName]) {
-      nextDoc.actionMaps[mapName].actions[actionName] = {
-        name: actionName,
-        label: label,
-        inputs: []
-      };
-    }
-    nextDoc.actionMaps[mapName].actions[actionName].inputs = inputs;
-    if (label && !nextDoc.actionMaps[mapName].actions[actionName].label) {
-      nextDoc.actionMaps[mapName].actions[actionName].label = label;
-    }
-    setDoc(nextDoc);
+    setDoc((prevDoc) => {
+      if (!prevDoc) return prevDoc;
+      const nextDoc: ActionMapsDocument = JSON.parse(JSON.stringify(prevDoc));
+      const existingMapKey = Object.keys(nextDoc.actionMaps).find(
+        key => key.toLowerCase() === mapName.toLowerCase()
+      );
+      const targetMapKey = existingMapKey ?? mapName;
+
+      if (!nextDoc.actionMaps[targetMapKey]) {
+        nextDoc.actionMaps[targetMapKey] = {
+          name: targetMapKey,
+          actions: {}
+        };
+      }
+
+      const existingActionKey = Object.keys(nextDoc.actionMaps[targetMapKey].actions).find(
+        key => key.toLowerCase() === actionName.toLowerCase()
+      );
+      const targetActionKey = existingActionKey ?? actionName;
+
+      if (!nextDoc.actionMaps[targetMapKey].actions[targetActionKey]) {
+        nextDoc.actionMaps[targetMapKey].actions[targetActionKey] = {
+          name: targetActionKey,
+          label: label,
+          inputs: []
+        };
+      }
+      nextDoc.actionMaps[targetMapKey].actions[targetActionKey].inputs = inputs;
+      if (label && !nextDoc.actionMaps[targetMapKey].actions[targetActionKey].label) {
+        nextDoc.actionMaps[targetMapKey].actions[targetActionKey].label = label;
+      }
+      return nextDoc;
+    });
   };
 
   const handleAutoFix = (conflict: ConflictDetails) => {
-    if (!doc || !conflict.deprecatedAction) return;
-
-    const nextDoc: ActionMapsDocument = JSON.parse(JSON.stringify(doc));
+    if (!conflict.deprecatedAction) return;
     const targetActionNames = conflict.deprecatedAction.split(',').map(s => s.trim().toLowerCase());
-    let modified = false;
 
-    for (const actionMap of Object.values(nextDoc.actionMaps)) {
-      for (const [actName, actionObj] of Object.entries(actionMap.actions)) {
-        if (targetActionNames.includes(actName.toLowerCase())) {
-          const initialLen = actionObj.inputs.length;
-          actionObj.inputs = actionObj.inputs.filter(
-            inp => inp.input.toLowerCase() !== conflict.sharedInput.toLowerCase()
-          );
-          if (actionObj.inputs.length !== initialLen) {
-            modified = true;
+    setDoc((prevDoc) => {
+      if (!prevDoc) return prevDoc;
+      const nextDoc: ActionMapsDocument = JSON.parse(JSON.stringify(prevDoc));
+      let modified = false;
+
+      for (const actionMap of Object.values(nextDoc.actionMaps)) {
+        for (const [actName, actionObj] of Object.entries(actionMap.actions)) {
+          if (targetActionNames.includes(actName.toLowerCase())) {
+            const initialLen = actionObj.inputs.length;
+            actionObj.inputs = actionObj.inputs.filter(
+              inp => inp.input.toLowerCase() !== conflict.sharedInput.toLowerCase()
+            );
+            if (actionObj.inputs.length !== initialLen) {
+              modified = true;
+            }
           }
         }
       }
-    }
 
-    if (modified) {
-      setDoc(nextDoc);
-    }
+      return modified ? nextDoc : prevDoc;
+    });
   };
 
   // WebMCP Browser AI Agent Integration (document.modelContext / navigator.modelContext)
   const {
     registeredTools: webMcpTools,
     isNativeSupport: isWebMcpNative,
+    nativeTarget: webMcpNativeTarget,
+    nativeRegisteredCount: webMcpRegisteredCount,
+    registrationErrors: webMcpRegistrationErrors,
     lastToolCall: lastWebMcpCall,
     executeRegisteredTool: executeWebMcpTool
   } = useWebMCP({
@@ -395,7 +418,8 @@ export const App: React.FC = () => {
     onApplyDeviceOptions: handleApplyDeviceOptions,
     onSaveActionInputs: handleSaveActionInputs,
     onAutoFixConflict: handleAutoFix,
-    onLoadSamplePreset: handleLoadSamplePreset
+    onLoadSamplePreset: handleLoadSamplePreset,
+    onExportXml: handleExportXML
   });
 
   const [selectedWebMcpTool, setSelectedWebMcpTool] = useState<string>('get_profile_summary');
@@ -470,11 +494,19 @@ export const App: React.FC = () => {
                   type="button"
                   data-testid="webmcp-header-badge"
                   onClick={() => setIsContributorToolsOpen(true)}
-                  className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[rgba(0,255,136,0.08)] border border-[#00ff88]/40 text-[#00ff88] hover:bg-[rgba(0,255,136,0.18)] transition-colors text-[11px] font-mono cursor-pointer"
-                  title="W3C WebMCP Supported: Click to inspect or test the 9 browser AI agent tools exposed on navigator.modelContext / document.modelContext"
+                  className={`flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors text-[11px] font-mono cursor-pointer ${
+                    isWebMcpNative
+                      ? 'bg-[rgba(0,255,136,0.08)] border border-[#00ff88]/40 text-[#00ff88] hover:bg-[rgba(0,255,136,0.18)]'
+                      : 'bg-[rgba(0,240,255,0.08)] border border-[#00f0ff]/35 text-[#00f0ff] hover:bg-[rgba(0,240,255,0.18)]'
+                  }`}
+                  title={
+                    isWebMcpNative
+                      ? `Native W3C WebMCP active (${webMcpNativeTarget}): ${webMcpTools.length} browser AI tools registered.`
+                      : 'WebMCP Polyfill Active: Click to inspect tools or see how to enable native WebMCP in Chrome (chrome://flags/#enable-webmcp-testing).'
+                  }
                 >
-                  <Sparkles className="w-3 h-3 text-[#00ff88]" />
-                  <span>WebMCP: <strong>{webMcpTools.length} AI Tools</strong> ({isWebMcpNative ? 'Native' : 'Ready'})</span>
+                  <Sparkles className={`w-3 h-3 ${isWebMcpNative ? 'text-[#00ff88]' : 'text-[#00f0ff]'}`} />
+                  <span>WebMCP: <strong>{webMcpTools.length} AI Tools</strong> ({isWebMcpNative ? 'Native' : 'Polyfill'})</span>
                 </button>
               </div>
             </div>
@@ -1045,18 +1077,35 @@ git commit -am "chore(catalog): update actions & tokens for Star Citizen 4.x"`}
                 data-testid="webmcp-bridge-panel"
                 className="p-3 rounded bg-[#090d15] border border-[#2d415f] space-y-2"
               >
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-[11px] gap-2 flex-wrap">
                   <span className="text-[#00f0ff] font-semibold flex items-center gap-1.5">
                     <Cpu className="w-3.5 h-3.5" />
-                    WebMCP AI Agent Bridge (<code className="text-[#00f0ff]">document.modelContext</code>)
+                    WebMCP AI Agent Bridge (<code className="text-[#00f0ff]">{webMcpNativeTarget ?? 'document.modelContext'}</code>)
                   </span>
-                  <span className="font-mono text-[10px] text-[#00ff88]">
-                    {webMcpTools.length} Tools Ready ({isWebMcpNative ? 'Native W3C' : 'Polyfill Active'})
+                  <span className={`font-mono text-[10px] ${isWebMcpNative ? 'text-[#00ff88]' : 'text-[#ffb700]'}`}>
+                    {webMcpTools.length} Tools Ready ({isWebMcpNative ? `Native W3C • ${webMcpRegisteredCount}/${webMcpTools.length}` : 'Polyfill Active'})
                   </span>
                 </div>
                 <p className="text-[10px] text-[#94a3b8]">
-                  Exposes structured client-side tools so browser-embedded AI agents can audit conflicts, search the 50-map catalog, re-index <code className="text-[#00f0ff]">jsX_</code> sticks, and edit bindings without DOM scraping.
+                  Exposes structured client-side tools so browser-embedded AI agents can audit conflicts, search the 50-map catalog, re-index <code className="text-[#00f0ff]">jsX_</code> sticks, edit bindings, and download updated XML without DOM scraping.
                 </p>
+                {!isWebMcpNative && (
+                  <div
+                    data-testid="webmcp-polyfill-notice"
+                    className="p-2 rounded bg-[rgba(255,183,0,0.08)] border border-[#ffb700]/30 text-[10px] text-[#e2e8f0] leading-relaxed"
+                  >
+                    <strong className="text-[#ffb700]">Browser Runtime Note:</strong> No native <code className="text-[#00f0ff]">document.modelContext</code> was detected in this browser. Standard read-only AI sidebars can read page text but cannot invoke WebMCP tools to edit bindings directly. To enable live AI editing in Chrome, turn on <code className="text-[#00f0ff]">chrome://flags/#enable-webmcp-testing</code> and use a WebMCP-compatible agent host (such as Chrome&apos;s Model Context Tool Inspector).
+                  </div>
+                )}
+                {webMcpRegistrationErrors.length > 0 && (
+                  <div
+                    data-testid="webmcp-registration-errors"
+                    className="p-2 rounded bg-[rgba(255,68,85,0.1)] border border-[#ff4455]/40 text-[10px] font-mono text-[#ff8899]"
+                  >
+                    Native registration failed for {webMcpRegistrationErrors.length} tool(s):{' '}
+                    {webMcpRegistrationErrors.map((e) => `${e.toolName} (${e.error})`).join(', ')}
+                  </div>
+                )}
                 <div className="flex items-center gap-2 pt-1">
                   <select
                     aria-label="Select WebMCP tool to test"

@@ -310,7 +310,7 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
   test('exposes WebMCP tools on document.modelContext and executes agent workflows end-to-end', async ({ page }) => {
     // 1. Verify WebMCP tools are registered on document.modelContext
     const toolNames = await page.evaluate(() => {
-      return document.modelContext?.getTools().map(t => t.name) ?? [];
+      return (document.modelContext as any)?.getTools().map((t: any) => t.name) ?? [];
     });
     expect(toolNames).toContain('get_profile_summary');
     expect(toolNames).toContain('audit_conflicts');
@@ -318,18 +318,38 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     expect(toolNames).toContain('set_action_binding');
     expect(toolNames).toContain('remap_joystick_instances');
 
-    // 2. Invoke set_action_binding via document.modelContext like an embedded browser AI agent
-    const bindResult: any = await page.evaluate(async () => {
-      return await document.modelContext?.executeTool('set_action_binding', {
-        mapName: 'spaceship_movement',
-        actionName: 'v_eject',
-        inputs: [{ input: 'js2_button12', activationMode: 'hold' }]
+    // 2. Invoke parallel set_action_binding calls via document.modelContext like an embedded browser AI agent
+    const bindResults: any[] = await page.evaluate(async () => {
+      return await Promise.all([
+        (document.modelContext as any)?.executeTool('set_action_binding', {
+          mapName: 'spaceship_movement',
+          actionName: 'v_eject',
+          inputs: [{ input: 'js2_button12', activationMode: 'hold' }]
+        }),
+        (document.modelContext as any)?.executeTool('set_action_binding', {
+          mapName: 'spaceship_movement',
+          actionName: 'v_boost',
+          inputs: [{ input: 'js2_button13', activationMode: 'press' }]
+        })
+      ]);
+    });
+    expect(bindResults[0].status).toBe('updated');
+    expect(bindResults[1].status).toBe('updated');
+    await expect(page.getByText('js2_button12')).toBeVisible();
+    await expect(page.getByText('js2_button13')).toBeVisible();
+
+    // 3. Trigger XML download via workspace_control({ downloadXml: true })
+    const downloadPromise = page.waitForEvent('download');
+    const dlResult: any = await page.evaluate(async () => {
+      return await (document.modelContext as any)?.executeTool('workspace_control', {
+        downloadXml: true
       });
     });
-    expect(bindResult.status).toBe('updated');
-    await expect(page.getByText('js2_button12')).toBeVisible();
+    const download = await downloadPromise;
+    expect(dlResult.downloadedXmlFile).toMatch(/layout_.*exported\.xml/);
+    expect(download.suggestedFilename()).toBe(dlResult.downloadedXmlFile);
 
-    // 3. Click the WebMCP header badge to open the WebMCP diagnostic panel
+    // 4. Click the WebMCP header badge to open the WebMCP diagnostic panel
     const headerBadge = page.getByTestId('webmcp-header-badge');
     await expect(headerBadge).toBeVisible();
     await expect(headerBadge).toContainText('WebMCP: 9 AI Tools');
@@ -337,6 +357,7 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     const bridgePanel = page.getByTestId('webmcp-bridge-panel');
     await expect(bridgePanel).toBeVisible();
     await expect(bridgePanel).toContainText('9 Tools Ready');
+    await expect(page.getByTestId('webmcp-polyfill-notice')).toBeVisible();
 
     await bridgePanel.getByRole('button', { name: /Run Tool/i }).click();
     await expect(page.getByTestId('webmcp-test-output')).toContainText('dual_vkb_evo_scm');

@@ -32,30 +32,52 @@ export interface WebMCPJsonSchema {
   additionalProperties?: boolean;
 }
 
+export interface WebMCPToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+}
+
+export interface WebMCPRegisterToolOptions {
+  signal?: AbortSignal;
+  exposedTo?: string[];
+}
+
 export interface WebMCPToolDefinition<TInput = any, TOutput = unknown> {
   name: string;
   title?: string;
   description: string;
   inputSchema: WebMCPJsonSchema;
+  annotations?: WebMCPToolAnnotations;
+  /** Convenience mirror of annotations.readOnlyHint for internal UI & backwards compatibility. */
   readOnlyHint?: boolean;
-  execute: (input: TInput) => Promise<TOutput> | TOutput;
+  execute: (input: TInput, context?: unknown) => Promise<TOutput> | TOutput;
+}
+
+export interface NativeModelContext {
+  registerTool: (tool: Record<string, unknown>, options?: WebMCPRegisterToolOptions) => Promise<void> | void;
+  unregisterTool?: (name: string) => Promise<void> | void;
+  provideContext?: (context: { tools: Record<string, unknown>[] }) => Promise<void> | void;
+  clearContext?: () => Promise<void> | void;
+  __isPolyfill?: boolean;
 }
 
 export interface ModelContextContainer {
-  registerTool: (tool: WebMCPToolDefinition<any, any>, options?: Record<string, unknown>) => Promise<void> | void;
+  registerTool: (tool: WebMCPToolDefinition<any, any>, options?: WebMCPRegisterToolOptions) => Promise<void> | void;
   unregisterTool?: (name: string) => Promise<void> | void;
   getTools: () => WebMCPToolDefinition<any, any>[];
   executeTool: (name: string, input?: Record<string, any>) => Promise<unknown>;
   provideContext?: (context: { tools: WebMCPToolDefinition<any, any>[] }) => Promise<void> | void;
   __isPolyfill?: boolean;
+  nativeTarget?: 'document.modelContext' | 'navigator.modelContext' | null;
 }
 
 declare global {
   interface Document {
-    modelContext?: ModelContextContainer;
+    modelContext?: ModelContextContainer | NativeModelContext;
   }
   interface Navigator {
-    modelContext?: ModelContextContainer;
+    modelContext?: ModelContextContainer | NativeModelContext;
   }
 }
 
@@ -79,80 +101,204 @@ export interface UseWebMCPOptions {
   onSaveActionInputs: (mapName: string, actionName: string, inputs: BindingInput[], label?: string) => void;
   onAutoFixConflict: (conflict: ConflictDetails) => void;
   onLoadSamplePreset: (fileName: string, presetName: string) => Promise<void>;
+  onExportXml?: () => string | null;
+}
+
+const nativeBridgeCache = new WeakMap<object, ModelContextContainer>();
+
+function isPolyfillContainer(ctx: unknown): ctx is ModelContextContainer {
+  return Boolean(
+    ctx &&
+      typeof ctx === 'object' &&
+      (ctx as ModelContextContainer).__isPolyfill === true &&
+      typeof (ctx as ModelContextContainer).getTools === 'function' &&
+      typeof (ctx as ModelContextContainer).executeTool === 'function'
+  );
+}
+
+function isNativeModelContext(ctx: unknown): ctx is NativeModelContext {
+  return Boolean(
+    ctx &&
+      typeof ctx === 'object' &&
+      !(ctx as NativeModelContext).__isPolyfill &&
+      typeof (ctx as NativeModelContext).registerTool === 'function'
+  );
+}
+
+function buildNativeToolPayload(tool: WebMCPToolDefinition<any, any>): Record<string, unknown> {
+  const readOnly = Boolean(tool.annotations?.readOnlyHint ?? tool.readOnlyHint ?? false);
+  const { additionalProperties: _omitAdditional, ...schemaRest } = tool.inputSchema;
+
+  return {
+    name: tool.name,
+    ...(tool.title ? { title: tool.title } : {}),
+    description: tool.description,
+    inputSchema: schemaRest,
+    annotations: {
+      ...(tool.annotations || {}),
+      readOnlyHint: readOnly
+    },
+    async execute(input: any, context?: unknown) {
+      try {
+        const res = await tool.execute(input || {}, context);
+        if (res && typeof res === 'object' && 'content' in (res as Record<string, unknown>)) {
+          return res;
+        }
+        return {
+          ...(typeof res === 'object' && res !== null ? res : { result: res }),
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(res, null, 2)
+            }
+          ]
+        };
+      } catch (err: any) {
+        const message = err instanceof Error ? err.message : String(err);
+        return {
+          isError: true,
+          error: message,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ error: message })
+            }
+          ]
+        };
+      }
+    }
+  };
 }
 
 /**
- * Ensures `document.modelContext` and `navigator.modelContext` exist with a unified
- * registry and execution bridge for W3C WebMCP browser AI agents and E2E testing.
+ * Resolves a WebMCP host bridge without overwriting native `document.modelContext`
+ * or `navigator.modelContext` when the browser implements W3C WebMCP natively.
+ * Falls back to a compliant in-page polyfill for diagnostics and E2E testing.
  */
 export function ensureModelContextHost(): ModelContextContainer {
-  const toolRegistry = new Map<string, WebMCPToolDefinition<any, any>>();
-
   const existingDocCtx = typeof document !== 'undefined' ? document.modelContext : undefined;
   const existingNavCtx = typeof navigator !== 'undefined' ? navigator.modelContext : undefined;
 
-  if (existingDocCtx && typeof existingDocCtx.getTools === 'function' && typeof existingDocCtx.executeTool === 'function') {
+  // 1. Prefer native W3C document.modelContext (Chromium 150+), then legacy navigator.modelContext (Chromium 146-149)
+  const nativeDocCtx = isNativeModelContext(existingDocCtx) ? existingDocCtx : undefined;
+  const nativeNavCtx = isNativeModelContext(existingNavCtx) ? existingNavCtx : undefined;
+  const nativeCtx = nativeDocCtx ?? nativeNavCtx;
+
+  if (nativeCtx) {
+    const cached = nativeBridgeCache.get(nativeCtx);
+    if (cached) {
+      return cached;
+    }
+
+    const toolRegistry = new Map<string, WebMCPToolDefinition<any, any>>();
+    const nativeTarget: 'document.modelContext' | 'navigator.modelContext' = nativeDocCtx
+      ? 'document.modelContext'
+      : 'navigator.modelContext';
+
+    const bridge: ModelContextContainer = {
+      __isPolyfill: false,
+      nativeTarget,
+      async registerTool(tool: WebMCPToolDefinition<any, any>, options?: WebMCPRegisterToolOptions) {
+        if (!tool || !tool.name || typeof tool.execute !== 'function') {
+          throw new Error('Invalid WebMCP tool definition: name and execute() are required');
+        }
+        if (options?.signal?.aborted) {
+          return;
+        }
+        toolRegistry.set(tool.name, tool);
+        if (options?.signal) {
+          options.signal.addEventListener(
+            'abort',
+            () => {
+              toolRegistry.delete(tool.name);
+            },
+            { once: true }
+          );
+        }
+
+        const nativeTool = buildNativeToolPayload(tool);
+        try {
+          await nativeCtx.registerTool(nativeTool, options);
+        } catch (err: any) {
+          // Handle StrictMode / hot-reload duplicate registration on hosts that require unregisterTool
+          const isDuplicate =
+            err?.name === 'InvalidStateError' ||
+            (typeof err?.message === 'string' && /already registered|duplicate/i.test(err.message));
+          if (isDuplicate && typeof nativeCtx.unregisterTool === 'function') {
+            try {
+              await nativeCtx.unregisterTool(tool.name);
+            } catch {
+              // Ignore cleanup failure before retry
+            }
+            await nativeCtx.registerTool(nativeTool, options);
+          } else {
+            throw err;
+          }
+        }
+      },
+      async unregisterTool(name: string) {
+        toolRegistry.delete(name);
+        if (typeof nativeCtx.unregisterTool === 'function') {
+          try {
+            await nativeCtx.unregisterTool(name);
+          } catch {
+            // Ignore if already unregistered (e.g. via AbortSignal)
+          }
+        }
+      },
+      getTools() {
+        return Array.from(toolRegistry.values());
+      },
+      async executeTool(name: string, input: Record<string, any> = {}) {
+        const tool = toolRegistry.get(name);
+        if (!tool) {
+          throw new Error(`WebMCP tool not found: '${name}'`);
+        }
+        return await tool.execute(input || {});
+      },
+      async provideContext(ctx: { tools: WebMCPToolDefinition<any, any>[] }) {
+        toolRegistry.clear();
+        for (const tool of ctx.tools || []) {
+          await bridge.registerTool(tool);
+        }
+      }
+    };
+
+    nativeBridgeCache.set(nativeCtx, bridge);
+    return bridge;
+  }
+
+  // 2. Reuse existing polyfill instance if already installed on document.modelContext
+  if (isPolyfillContainer(existingDocCtx)) {
     return existingDocCtx;
   }
 
-  const wrapForNativeMcp = (tool: WebMCPToolDefinition<any, any>): WebMCPToolDefinition<any, any> => ({
-    ...tool,
-    async execute(input: any) {
-      const res = await tool.execute(input);
-      if (res && typeof res === 'object' && 'content' in (res as Record<string, unknown>)) {
-        return res;
-      }
-      return {
-        ...(typeof res === 'object' && res !== null ? res : { result: res }),
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(res, null, 2)
-          }
-        ]
-      };
-    }
-  });
+  // 3. Install compliant polyfill container when browser has no native WebMCP runtime
+  const toolRegistry = new Map<string, WebMCPToolDefinition<any, any>>();
 
   const container: ModelContextContainer = {
-    __isPolyfill: !existingDocCtx && !existingNavCtx,
-    async registerTool(tool: WebMCPToolDefinition<any, any>, options?: Record<string, unknown>) {
+    __isPolyfill: true,
+    nativeTarget: null,
+    async registerTool(tool: WebMCPToolDefinition<any, any>, options?: WebMCPRegisterToolOptions) {
       if (!tool || !tool.name || typeof tool.execute !== 'function') {
         throw new Error('Invalid WebMCP tool definition: name and execute() are required');
       }
-      toolRegistry.set(tool.name, tool);
-      const nativeTool = wrapForNativeMcp(tool);
-      if (existingDocCtx && existingDocCtx !== container && typeof existingDocCtx.registerTool === 'function') {
-        try {
-          await existingDocCtx.registerTool(nativeTool, options);
-        } catch {
-          // Ignore duplicate native registration errors on hot-reload
-        }
+      if (options?.signal?.aborted) {
+        return;
       }
-      if (existingNavCtx && existingNavCtx !== container && typeof existingNavCtx.registerTool === 'function') {
-        try {
-          await existingNavCtx.registerTool(nativeTool, options);
-        } catch {
-          // Ignore duplicate native registration errors on hot-reload
-        }
+      toolRegistry.set(tool.name, tool);
+      if (options?.signal) {
+        options.signal.addEventListener(
+          'abort',
+          () => {
+            toolRegistry.delete(tool.name);
+          },
+          { once: true }
+        );
       }
     },
     async unregisterTool(name: string) {
       toolRegistry.delete(name);
-      if (existingDocCtx && existingDocCtx !== container && typeof existingDocCtx.unregisterTool === 'function') {
-        try {
-          await existingDocCtx.unregisterTool(name);
-        } catch {
-          // Ignore if already unregistered
-        }
-      }
-      if (existingNavCtx && existingNavCtx !== container && typeof existingNavCtx.unregisterTool === 'function') {
-        try {
-          await existingNavCtx.unregisterTool(name);
-        } catch {
-          // Ignore if already unregistered
-        }
-      }
     },
     getTools() {
       return Array.from(toolRegistry.values());
@@ -220,6 +366,9 @@ export function useWebMCP(options: UseWebMCPOptions) {
 
   const [registeredTools, setRegisteredTools] = useState<WebMCPToolDefinition[]>([]);
   const [isNativeSupport, setIsNativeSupport] = useState<boolean>(false);
+  const [nativeTarget, setNativeTarget] = useState<'document.modelContext' | 'navigator.modelContext' | null>(null);
+  const [nativeRegisteredCount, setNativeRegisteredCount] = useState<number>(0);
+  const [registrationErrors, setRegistrationErrors] = useState<Array<{ toolName: string; error: string }>>([]);
   const [lastToolCall, setLastToolCall] = useState<{
     toolName: string;
     timestamp: string;
@@ -258,10 +407,10 @@ export function useWebMCP(options: UseWebMCPOptions) {
         description:
           'Returns telemetry for the currently loaded Star Citizen keybinding profile, including target game version, joystick devices, instance remapping table, action counts, and conflict summary.',
         readOnlyHint: true,
+        annotations: { readOnlyHint: true },
         inputSchema: {
           type: 'object',
-          properties: {},
-          additionalProperties: false
+          properties: {}
         },
         execute: wrapExecute('get_profile_summary', () => {
           const s = stateRef.current;
@@ -336,6 +485,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
         description:
           'Runs the Star Citizen Temporal & Contextual Conflict Resolver on the active profile. Distinguishes between mutually exclusive domains/Master Modes (SCM vs NAV) and real Fatal collisions, Warning latencies, or Redundant/Obsolete bindings.',
         readOnlyHint: true,
+        annotations: { readOnlyHint: true },
         inputSchema: {
           type: 'object',
           properties: {
@@ -353,8 +503,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               type: 'number',
               description: 'Maximum number of conflict records to return (default 50).'
             }
-          },
-          additionalProperties: false
+          }
         },
         execute: wrapExecute('audit_conflicts', (input: {
           deviceScope?: string;
@@ -406,6 +555,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
         description:
           'Searches across all 50 Star Citizen action maps in both the loaded XML profile and the canonical Data.p4k catalog by keyword, action name, physical input (e.g. js1_button4), actionMap, or Master Flight Mode (SCM/NAV).',
         readOnlyHint: true,
+        annotations: { readOnlyHint: true },
         inputSchema: {
           type: 'object',
           properties: {
@@ -431,8 +581,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               type: 'number',
               description: 'Maximum results to return (default 40).'
             }
-          },
-          additionalProperties: false
+          }
         },
         execute: wrapExecute('search_bindings_and_catalog', (input: {
           query?: string;
@@ -578,6 +727,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
         description:
           'Inspects a specific joystick instance (e.g. js1, js2) and lists physical buttons, hats, and axes that are currently unbound across the profile (or within a specific ActionMap).',
         readOnlyHint: true,
+        annotations: { readOnlyHint: true },
         inputSchema: {
           type: 'object',
           properties: {
@@ -594,8 +744,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               description: 'Optional ActionMap name to scope used/unused check to a single operational context.'
             }
           },
-          required: ['deviceInstance'],
-          additionalProperties: false
+          required: ['deviceInstance']
         },
         execute: wrapExecute('find_unused_joystick_inputs', (input: {
           deviceInstance: number;
@@ -666,6 +815,8 @@ export function useWebMCP(options: UseWebMCPOptions) {
         title: 'Set or Clear Action Keybinding Inputs',
         description:
           'Updates the <rebind> and <addbind> inputs for a Star Citizen action in the loaded profile. Passing an empty inputs array clears the binding (producing an explicit <rebind input=""/> unbind node on XML export so Star Citizen does not revert to defaultProfile.xml).',
+        readOnlyHint: false,
+        annotations: { readOnlyHint: false },
         inputSchema: {
           type: 'object',
           properties: {
@@ -704,8 +855,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               }
             }
           },
-          required: ['mapName', 'actionName', 'inputs'],
-          additionalProperties: false
+          required: ['mapName', 'actionName', 'inputs']
         },
         execute: wrapExecute('set_action_binding', (input: {
           mapName: string;
@@ -798,6 +948,8 @@ export function useWebMCP(options: UseWebMCPOptions) {
         title: 'Auto-Fix Obsolete Star Citizen Collisions',
         description:
           'Automatically strips deprecated legacy bindings (Rule R2 obsolete_collision, such as removed 3.x cruise control or quantum toggles) that collide with modern actions.',
+        readOnlyHint: false,
+        annotations: { readOnlyHint: false },
         inputSchema: {
           type: 'object',
           properties: {
@@ -805,8 +957,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               type: 'string',
               description: 'Optional specific deprecated action name to strip. If omitted, fixes all obsolete_collision entries in the profile.'
             }
-          },
-          additionalProperties: false
+          }
         },
         execute: wrapExecute('auto_fix_obsolete_conflicts', (input: { deprecatedActionName?: string }) => {
           const s = stateRef.current;
@@ -842,6 +993,8 @@ export function useWebMCP(options: UseWebMCPOptions) {
         title: 'Re-Index Joystick Hardware Instances (Bypass 4-Device Limit)',
         description:
           'Updates the joystick instance remapping table (js1..js8+) used when exporting XML, bypassing Star Citizen pp_resortdevices 4-device ceiling.',
+        readOnlyHint: false,
+        annotations: { readOnlyHint: false },
         inputSchema: {
           type: 'object',
           properties: {
@@ -854,8 +1007,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               type: 'boolean',
               description: 'If true, resets all joystick instances back to identity (js1 -> js1, js2 -> js2).'
             }
-          },
-          additionalProperties: false
+          }
         },
         execute: wrapExecute('remap_joystick_instances', (input: {
           mapping?: Record<string, number>;
@@ -900,6 +1052,8 @@ export function useWebMCP(options: UseWebMCPOptions) {
         title: 'Configure Joystick Options (Inversions, Deadzones, Sensitivities)',
         description:
           'Adds or updates an <options type="joystick"> hardware configuration block for a 1-based joystick instance, preserving axis inversions, deadzones, sensitivities, and ProductGUID.',
+        readOnlyHint: false,
+        annotations: { readOnlyHint: false },
         inputSchema: {
           type: 'object',
           properties: {
@@ -928,8 +1082,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
               description: 'Axis sensitivity curves/multipliers (e.g. { "pitch": 1.25 }).'
             }
           },
-          required: ['instance'],
-          additionalProperties: false
+          required: ['instance']
         },
         execute: wrapExecute('configure_joystick_options', (input: {
           instance: number;
@@ -983,7 +1136,9 @@ export function useWebMCP(options: UseWebMCPOptions) {
         name: 'workspace_control',
         title: 'Control Cockpit UI Navigation, Presets & XML Export',
         description:
-          'Navigates HUD tabs (matrix, inspector, conflicts), updates the live search filter, switches starter HOSAS/HOTAS presets, or exports the lossless CryEngine XML with all jsX_ remappings applied.',
+          'Navigates HUD tabs (matrix, inspector, conflicts), updates the live search filter, switches starter HOSAS/HOTAS presets, triggers a browser .xml file download (downloadXml), or returns the lossless CryEngine XML string (exportXml) with all jsX_ remappings applied.',
+        readOnlyHint: false,
+        annotations: { readOnlyHint: false },
         inputSchema: {
           type: 'object',
           properties: {
@@ -1006,18 +1161,22 @@ export function useWebMCP(options: UseWebMCPOptions) {
               description: "Optional starter preset to load: 'vkb_omni', 'dual_vkb', or 'hotas_t16000m'.",
               enum: ['vkb_omni', 'dual_vkb', 'hotas_t16000m']
             },
+            downloadXml: {
+              type: 'boolean',
+              description: 'If true, triggers a browser file download of the updated Star Citizen ActionMaps XML (preferred over exportXml to avoid large text payloads).'
+            },
             exportXml: {
               type: 'boolean',
               description: 'If true, serializes and returns the lossless Star Citizen ActionMaps XML string.'
             }
-          },
-          additionalProperties: false
+          }
         },
         execute: wrapExecute('workspace_control', async (input: {
           activeTab?: 'matrix' | 'inspector' | 'conflicts';
           searchQuery?: string;
           deviceScope?: string;
           loadPreset?: 'vkb_omni' | 'dual_vkb' | 'hotas_t16000m';
+          downloadXml?: boolean;
           exportXml?: boolean;
         }) => {
           const s = stateRef.current;
@@ -1044,6 +1203,11 @@ export function useWebMCP(options: UseWebMCPOptions) {
             s.onSetDeviceScope(input.deviceScope);
           }
 
+          let downloadedXmlFile: string | null = null;
+          if (input.downloadXml && stateRef.current.onExportXml) {
+            downloadedXmlFile = stateRef.current.onExportXml();
+          }
+
           let exportedXml: string | undefined;
           if (input.exportXml && stateRef.current.doc) {
             exportedXml = ActionMapsExporter.exportToXML(
@@ -1057,6 +1221,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
             searchQuery: typeof input.searchQuery === 'string' ? input.searchQuery : s.searchQuery,
             deviceScope: input.deviceScope ?? s.deviceScope,
             loadedPreset: input.loadPreset ?? null,
+            downloadedXmlFile,
             exportedXml: exportedXml ?? null
           };
         })
@@ -1068,19 +1233,74 @@ export function useWebMCP(options: UseWebMCPOptions) {
 
   useEffect(() => {
     const host = ensureModelContextHost();
-    setIsNativeSupport(!host.__isPolyfill);
+    const native = !host.__isPolyfill;
+    setIsNativeSupport(native);
+    setNativeTarget(host.nativeTarget ?? null);
 
     const tools = buildTools();
     setRegisteredTools(tools);
 
-    for (const tool of tools) {
-      host.registerTool(tool);
+    const controller = new AbortController();
+    let cancelled = false;
+
+    if (!native) {
+      // Polyfill registration is synchronous — avoid unnecessary post-effect microtask state updates
+      const errors: Array<{ toolName: string; error: string }> = [];
+      let registeredCount = 0;
+      for (const tool of tools) {
+        try {
+          void host.registerTool(tool, { signal: controller.signal });
+          registeredCount++;
+        } catch (err: any) {
+          errors.push({
+            toolName: tool.name,
+            error: err instanceof Error ? err.message : String(err)
+          });
+        }
+      }
+      setNativeRegisteredCount(registeredCount);
+      setRegistrationErrors(errors);
+    } else {
+      const registerAll = async () => {
+        const settled = await Promise.all(
+          tools.map(async (tool) => {
+            try {
+              await host.registerTool(tool, { signal: controller.signal });
+              return { ok: true as const, toolName: tool.name };
+            } catch (err: any) {
+              return {
+                ok: false as const,
+                toolName: tool.name,
+                error: err instanceof Error ? err.message : String(err)
+              };
+            }
+          })
+        );
+
+        if (!cancelled) {
+          const errors: Array<{ toolName: string; error: string }> = [];
+          let registeredCount = 0;
+          for (const item of settled) {
+            if (item.ok) {
+              registeredCount++;
+            } else {
+              errors.push({ toolName: item.toolName, error: item.error });
+            }
+          }
+          setNativeRegisteredCount(registeredCount);
+          setRegistrationErrors(errors);
+        }
+      };
+
+      void registerAll();
     }
 
     return () => {
+      cancelled = true;
+      controller.abort();
       if (typeof host.unregisterTool === 'function') {
         for (const tool of tools) {
-          host.unregisterTool(tool.name);
+          void host.unregisterTool(tool.name);
         }
       }
     };
@@ -1094,6 +1314,9 @@ export function useWebMCP(options: UseWebMCPOptions) {
   return {
     registeredTools,
     isNativeSupport,
+    nativeTarget,
+    nativeRegisteredCount,
+    registrationErrors,
     lastToolCall,
     executeRegisteredTool
   };

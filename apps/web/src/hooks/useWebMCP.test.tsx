@@ -53,6 +53,7 @@ function createMockOptions(docOverride?: ActionMapsDocument | null): {
     onSaveActionInputs: ReturnType<typeof vi.fn>;
     onAutoFixConflict: ReturnType<typeof vi.fn>;
     onLoadSamplePreset: ReturnType<typeof vi.fn>;
+    onExportXml: ReturnType<typeof vi.fn>;
   };
 } {
   const doc = docOverride === undefined ? ActionMapsParser.parseXML(TEST_XML) : docOverride;
@@ -70,7 +71,8 @@ function createMockOptions(docOverride?: ActionMapsDocument | null): {
     onApplyDeviceOptions: vi.fn(),
     onSaveActionInputs: vi.fn(),
     onAutoFixConflict: vi.fn(),
-    onLoadSamplePreset: vi.fn().mockResolvedValue(undefined)
+    onLoadSamplePreset: vi.fn().mockResolvedValue(undefined),
+    onExportXml: vi.fn().mockReturnValue('layout_webmcp_test_profile_exported.xml')
   };
 
   return {
@@ -164,7 +166,90 @@ describe('WebMCP Browser AI Agent Integration (useWebMCP)', () => {
     expect(result.current.lastToolCall?.status).toBe('ok');
 
     unmount();
-    expect(document.modelContext?.getTools()).toHaveLength(0);
+    expect((document.modelContext as any)?.getTools()).toHaveLength(0);
+  });
+
+  it('preserves native document.modelContext without overwriting it, sends W3C annotations & AbortSignal, and handles errors gracefully', async () => {
+    const registeredNativeTools = new Map<string, { tool: any; signal?: AbortSignal }>();
+    const nativeDocModelContext = {
+      registerTool: vi.fn(async (tool: any, opts?: { signal?: AbortSignal }) => {
+        registeredNativeTools.set(tool.name, { tool, signal: opts?.signal });
+      })
+    };
+    (document as any).modelContext = nativeDocModelContext;
+
+    const { options } = createMockOptions();
+    const { result, unmount } = renderHook(() => useWebMCP(options));
+
+    await waitFor(() => {
+      expect(result.current.nativeRegisteredCount).toBe(9);
+    });
+
+    // Must NEVER overwrite the native browser document.modelContext object
+    expect(document.modelContext).toBe(nativeDocModelContext);
+    expect(result.current.isNativeSupport).toBe(true);
+    expect(result.current.nativeTarget).toBe('document.modelContext');
+    expect(result.current.registrationErrors).toEqual([]);
+    expect(nativeDocModelContext.registerTool).toHaveBeenCalledTimes(9);
+
+    // Verify W3C annotations.readOnlyHint placement and clean JSON schema
+    const summaryEntry = registeredNativeTools.get('get_profile_summary')!;
+    expect(summaryEntry.tool.annotations).toEqual({ readOnlyHint: true });
+    expect(summaryEntry.tool.inputSchema).not.toHaveProperty('additionalProperties');
+    expect(summaryEntry.signal).toBeInstanceOf(AbortSignal);
+    expect(summaryEntry.signal?.aborted).toBe(false);
+
+    const writeEntry = registeredNativeTools.get('set_action_binding')!;
+    expect(writeEntry.tool.annotations).toEqual({ readOnlyHint: false });
+
+    // Native execute wraps successful responses into MCP content blocks
+    let nativeSummaryRes: any;
+    await act(async () => {
+      nativeSummaryRes = await summaryEntry.tool.execute({});
+    });
+    expect(nativeSummaryRes.content?.[0]?.type).toBe('text');
+    expect(nativeSummaryRes.content?.[0]?.text).toContain('webmcp_test_profile');
+
+    // Native execute catches thrown errors and returns structured isError MCP payload
+    let nativeErrorRes: any;
+    await act(async () => {
+      nativeErrorRes = await writeEntry.tool.execute({ mapName: '', actionName: '', inputs: [] });
+    });
+    expect(nativeErrorRes.isError).toBe(true);
+    expect(nativeErrorRes.content?.[0]?.text).toContain('Both mapName and actionName are required');
+
+    // Unmount aborts the AbortSignal for clean W3C tool unregistration
+    unmount();
+    expect(summaryEntry.signal?.aborted).toBe(true);
+  });
+
+  it('supports legacy navigator.modelContext and surfaces native registration errors without swallowing them', async () => {
+    const nativeNavModelContext = {
+      registerTool: vi.fn(async (tool: any) => {
+        if (tool.name === 'workspace_control') {
+          throw new Error('Schema rejected by host');
+        }
+      })
+    };
+    Object.defineProperty(navigator, 'modelContext', {
+      value: nativeNavModelContext,
+      configurable: true,
+      writable: true
+    });
+
+    const { options } = createMockOptions();
+    const { result } = renderHook(() => useWebMCP(options));
+
+    await waitFor(() => {
+      expect(result.current.nativeRegisteredCount).toBe(8);
+    });
+
+    expect(navigator.modelContext).toBe(nativeNavModelContext);
+    expect(result.current.isNativeSupport).toBe(true);
+    expect(result.current.nativeTarget).toBe('navigator.modelContext');
+    expect(result.current.registrationErrors).toEqual([
+      { toolName: 'workspace_control', error: 'Schema rejected by host' }
+    ]);
   });
 
   it('executes audit_conflicts with severity and scope filters and handles null document', async () => {
@@ -371,7 +456,7 @@ describe('WebMCP Browser AI Agent Integration (useWebMCP)', () => {
       })
     );
 
-    // 4. Workspace control: switch tab, filter search, load preset, and export XML
+    // 4. Workspace control: switch tab, filter search, load preset, download XML, and return XML
     let wsRes: any;
     await act(async () => {
       wsRes = await result.current.executeRegisteredTool('workspace_control', {
@@ -379,6 +464,7 @@ describe('WebMCP Browser AI Agent Integration (useWebMCP)', () => {
         searchQuery: 'v_pitch',
         deviceScope: 'all',
         loadPreset: 'vkb_omni',
+        downloadXml: true,
         exportXml: true
       });
     });
@@ -389,22 +475,50 @@ describe('WebMCP Browser AI Agent Integration (useWebMCP)', () => {
     expect(spies.onSetActiveTab).toHaveBeenCalledWith('conflicts');
     expect(spies.onSetSearchQuery).toHaveBeenCalledWith('v_pitch');
     expect(spies.onSetDeviceScope).toHaveBeenCalledWith('all');
+    expect(spies.onExportXml).toHaveBeenCalledTimes(1);
+    expect(wsRes.downloadedXmlFile).toBe('layout_webmcp_test_profile_exported.xml');
     expect(wsRes.exportedXml).toContain('<ActionMaps');
     expect(wsRes.exportedXml).toContain('profileName="webmcp_test_profile"');
   });
 
-  it('renders WebMCP header badge and WebMCP Bridge diagnostic panel in App', async () => {
+  it('applies multiple parallel set_action_binding calls in App without losing updates to stale state', async () => {
+    render(<App />);
+
+    await act(async () => {
+      await Promise.all([
+        (document.modelContext as any).executeTool('set_action_binding', {
+          mapName: 'spaceship_movement',
+          actionName: 'v_eject',
+          inputs: [{ input: 'js2_button14', activationMode: 'hold' }]
+        }),
+        (document.modelContext as any).executeTool('set_action_binding', {
+          mapName: 'spaceship_movement',
+          actionName: 'v_boost',
+          inputs: [{ input: 'js2_button15', activationMode: 'press' }]
+        })
+      ]);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('js2_button14')).toBeTruthy();
+      expect(screen.getByText('js2_button15')).toBeTruthy();
+    });
+  });
+
+  it('renders WebMCP header badge (Polyfill mode notice) and WebMCP Bridge diagnostic panel in App', async () => {
     render(<App />);
 
     const headerBadge = screen.getByTestId('webmcp-header-badge');
     expect(headerBadge).toBeTruthy();
     expect(headerBadge.textContent).toContain('WebMCP: 9 AI Tools');
+    expect(headerBadge.textContent).toContain('Polyfill');
 
     fireEvent.click(headerBadge);
 
     const bridgePanel = await screen.findByTestId('webmcp-bridge-panel');
     expect(bridgePanel).toBeTruthy();
     expect(bridgePanel.textContent).toContain('9 Tools Ready');
+    expect(screen.getByTestId('webmcp-polyfill-notice')).toBeTruthy();
 
     const runBtn = screen.getByRole('button', { name: /Run Tool/i });
     fireEvent.click(runBtn);

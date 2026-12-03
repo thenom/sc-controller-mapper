@@ -800,9 +800,9 @@ export function useGamepadListener(
 
 ### 3.3 WebMCP Browser AI Agent Integration (`useWebMCP.ts`)
 
-Exposes 9 structured JSON-Schema-typed tools directly on `document.modelContext` and `navigator.modelContext` (with an automatic standards-compliant polyfill bridge) so browser-embedded AI assistants can inspect and mutate the active Star Citizen profile in memory without DOM scraping or requiring a backend server:
-- **Read / Diagnostic Tools**: `get_profile_summary`, `audit_conflicts`, `search_bindings_and_catalog`, `find_unused_joystick_inputs`
-- **Write / Mutate Tools**: `set_action_binding` (enforcing the `<rebind input=""/>` unbind invariant and chorded modifier parsing), `auto_fix_obsolete_conflicts`, `remap_joystick_instances`, `configure_joystick_options`, and `workspace_control`.
+Exposes 9 structured JSON-Schema-typed tools onto native `document.modelContext` (Chromium 150+ / W3C WebMCP) or legacy `navigator.modelContext` without overwriting the browser's native host object, using standard `annotations: { readOnlyHint }`, `AbortSignal`-scoped tool lifecycle cleanup, and MCP `content` / `isError` response blocks. When a browser does not expose native WebMCP (e.g., standard Chrome without `chrome://flags/#enable-webmcp-testing`), an in-page polyfill activates for diagnostics and E2E verification, and the UI badge/panel clearly indicates `Polyfill` mode so users know read-only AI sidebars cannot mutate tab state:
+- **Read / Diagnostic Tools (`annotations.readOnlyHint: true`)**: `get_profile_summary`, `audit_conflicts`, `search_bindings_and_catalog`, `find_unused_joystick_inputs`
+- **Write / Mutate Tools (`annotations.readOnlyHint: false`)**: `set_action_binding` (enforcing the `<rebind input=""/>` unbind invariant, case-insensitive map resolution, and functional React state updates for safe parallel calls), `auto_fix_obsolete_conflicts`, `remap_joystick_instances`, `configure_joystick_options`, and `workspace_control` (including direct `downloadXml` file export).
 
 ---
 
