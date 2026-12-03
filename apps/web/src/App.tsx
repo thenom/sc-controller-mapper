@@ -985,8 +985,8 @@ export const App: React.FC = () => {
 
       {/* Contributor & Maintainer Tools Modal */}
       {isContributorToolsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="glass-panel w-full max-w-xl p-6 border-[#2d415f] shadow-[0_0_30px_rgba(0,0,0,0.8)] space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="glass-panel w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 border-[#2d415f] shadow-[0_0_30px_rgba(0,0,0,0.8)] space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#2d415f]">
               <div className="flex items-center gap-2 text-[#00f0ff]">
                 <Terminal className="w-5 h-5" />
