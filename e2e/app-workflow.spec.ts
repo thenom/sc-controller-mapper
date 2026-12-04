@@ -9,8 +9,9 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
   });
 
   test('loads Cockpit HUD header and default telemetry correctly', async ({ page }) => {
-    // Check Suite version badge in header banner
-    await expect(page.getByRole('banner').getByText(/Suite v1\.0\.0/i)).toBeVisible();
+    // Check Game Build and automatic Site Updated dates in header banner
+    await expect(page.getByRole('banner').getByText(/Game Build:/i)).toBeVisible();
+    await expect(page.getByTestId('site-updated-badge')).toContainText(/Site Updated:/i);
 
     // Check default active profile badge
     await expect(page.getByText('Dual VKB EVO Sample')).toBeVisible();

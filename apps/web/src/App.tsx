@@ -154,6 +154,9 @@ export const App: React.FC = () => {
   const [gameBranch, setGameBranch] = useState<string>(GAME_METADATA.gameBranch);
   const [gameBuildDate, setGameBuildDate] = useState<string>(GAME_METADATA.gameBuildDate);
   const suiteVersion = '1.0.0';
+  const appLastUpdated = typeof __APP_LAST_UPDATED__ !== 'undefined'
+    ? __APP_LAST_UPDATED__
+    : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit', timeZone: 'UTC' });
   const [isVersionInfoOpen, setIsVersionInfoOpen] = useState(false);
 
   // Hardware Generator / Submission Studio Modal State
@@ -560,9 +563,6 @@ export const App: React.FC = () => {
                 <h1 className="text-2xl font-black tracking-wider text-white">
                   STAR CITIZEN KEYBINDING ARCHITECT
                 </h1>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1e293b] text-[#94a3b8] border border-[#334155]">
-                  Suite v{suiteVersion}
-                </span>
               </div>
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <button
@@ -574,7 +574,19 @@ export const App: React.FC = () => {
                   <span>Target Game: <strong>Star Citizen Alpha {gameBranch.replace(/^sc-alpha-|^alpha-\s*|^sc-/i, '')}</strong> (Build {gameVersion})</span>
                   <Info className="w-3 h-3 text-[#94a3b8]" />
                 </button>
-                <span className="text-[11px] text-[#64748b] font-mono">• Build: {gameBuildDate}</span>
+                <span
+                  className="text-[11px] text-[#94a3b8] font-mono"
+                  title="Date of the Star Citizen game engine build (Data.p4k) this action catalog was extracted from"
+                >
+                  • Game Build: <span className="text-[#cbd5e1]">{gameBuildDate}</span>
+                </span>
+                <span
+                  data-testid="site-updated-badge"
+                  className="text-[11px] text-[#94a3b8] font-mono"
+                  title="Last deploy/update date for scbind.com features, UI, and game data"
+                >
+                  • Site Updated: <span className="text-[#cbd5e1]">{appLastUpdated}</span>
+                </span>
                 <span className="text-[11px] text-[#64748b] font-mono">•</span>
                 <button
                   type="button"
@@ -1032,7 +1044,7 @@ export const App: React.FC = () => {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-semibold text-[#8492a6]">Star Citizen Keybinding Architect</span>
           <span>•</span>
-          <span className="font-mono">Suite v{suiteVersion}</span>
+          <span className="font-mono">Updated {appLastUpdated}</span>
           <span>•</span>
           <span>Target SC {gameBranch.replace('sc-alpha-', '')}</span>
           <span>•</span>
@@ -1213,8 +1225,8 @@ export const App: React.FC = () => {
                   <span className="text-[#94a3b8]">{gameBuildDate}</span>
                 </div>
                 <div className="flex justify-between items-center pt-1 border-t border-[#2d415f]/50">
-                  <span className="text-[#94a3b8]">Suite Application:</span>
-                  <strong className="text-[#00ff88]">sc-controller-mapper v{suiteVersion}</strong>
+                  <span className="text-[#94a3b8]">Site Last Updated:</span>
+                  <strong className="text-[#00ff88]">{appLastUpdated}</strong>
                 </div>
               </div>
 
