@@ -249,4 +249,43 @@ describe('BindingTable Component', () => {
     fireEvent.click(allBtn);
     expect(screen.getAllByText('v_pitch').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('displays XML device name context on joystick chips and previews swapped export IDs', () => {
+    const swappedMapping = new Map<number, number>([[1, 2], [2, 1]]);
+    const { rerender } = render(
+      <BindingTable
+        doc={doc}
+        conflictReport={mockConflictReport}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        isListeningMode={false}
+        onToggleListening={vi.fn()}
+        lastDetectedInput={null}
+        onEditAction={vi.fn()}
+        hardwareMapping={swappedMapping}
+        previewRemapped={false}
+      />
+    );
+
+    expect(screen.getAllByText(/• VKBsim Gladiator EVO R/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('→js2').length).toBeGreaterThanOrEqual(1);
+
+    rerender(
+      <BindingTable
+        doc={doc}
+        conflictReport={mockConflictReport}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        isListeningMode={false}
+        onToggleListening={vi.fn()}
+        lastDetectedInput={null}
+        onEditAction={vi.fn()}
+        hardwareMapping={swappedMapping}
+        previewRemapped={true}
+      />
+    );
+
+    expect(screen.getByText('js2_pitch')).toBeDefined();
+    expect(screen.getAllByText('xml:js1').length).toBeGreaterThanOrEqual(1);
+  });
 });

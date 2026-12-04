@@ -25,7 +25,15 @@ import { HardwareGeneratorModal } from './components/HardwareGeneratorModal';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
+import { useBrowserGamepads } from './hooks/useBrowserGamepads';
 import { useWebMCP } from './hooks/useWebMCP';
+import {
+  resolveDocumentJoysticks,
+  autoPairBrowserGamepads,
+  hasActiveHardwareSwaps,
+  getSwapSummaryPairs,
+  type ResolvedJoystickDevice
+} from './utils/devicePairing';
 import {
   Upload,
   Download,
@@ -46,6 +54,8 @@ import {
   Terminal,
   Bug,
   ExternalLink,
+  ArrowRightLeft,
+  Eye,
   X
 } from 'lucide-react';
 
@@ -123,6 +133,9 @@ export const App: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'matrix' | 'inspector' | 'conflicts'>('matrix');
   const [hardwareMapping, setHardwareMapping] = useState<Map<number, number>>(new Map());
+  const [previewRemapped, setPreviewRemapped] = useState<boolean>(false);
+  const [manualGamepadPairing, setManualGamepadPairing] = useState<Map<number, number>>(new Map());
+  const [pairingTargetJs, setPairingTargetJs] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isListeningMode, setIsListeningMode] = useState(false);
   const [lastDetectedInput, setLastDetectedInput] = useState<string | null>(null);
@@ -152,20 +165,79 @@ export const App: React.FC = () => {
     action: ActionBinding;
   } | null>(null);
 
-  // HTML5 Gamepad Listening Hook
+  // Extract Joysticks from parsed Document (explicit <options> + synthesized orphan jsX_ bindings)
+  const joystickDevices = useMemo<ResolvedJoystickDevice[]>(() => {
+    return resolveDocumentJoysticks(doc);
+  }, [doc]);
+
+  // Manual Browser-to-XML Gamepad Pairing handlers
+  const handleManualPair = (browserIndex: number, xmlInstance: number) => {
+    setManualGamepadPairing(prev => {
+      const next = new Map(prev);
+      for (const [bIdx, xInst] of next.entries()) {
+        if (xInst === xmlInstance || bIdx === browserIndex) {
+          next.delete(bIdx);
+        }
+      }
+      next.set(browserIndex, xmlInstance);
+      return next;
+    });
+  };
+
+  const handleClearPairing = (xmlInstance: number) => {
+    setManualGamepadPairing(prev => {
+      const next = new Map(prev);
+      for (const [bIdx, xInst] of next.entries()) {
+        if (xInst === xmlInstance) {
+          next.delete(bIdx);
+        }
+      }
+      return next;
+    });
+  };
+
+  // Track live connected browser gamepads & support one-click "Identify / Press Button" capture
+  const { connectedGamepads } = useBrowserGamepads({
+    pairingTargetJs,
+    onGamepadIdentified: (browserIdx, xmlInstance) => {
+      handleManualPair(browserIdx, xmlInstance);
+      setPairingTargetJs(null);
+    }
+  });
+
+  // Compute active browser-to-XML pairing (manual overrides + unambiguous VID/PID or name auto-matching)
+  const pairingSummary = useMemo(() => {
+    return autoPairBrowserGamepads(connectedGamepads, joystickDevices, manualGamepadPairing);
+  }, [connectedGamepads, joystickDevices, manualGamepadPairing]);
+
+  // Swap preview summary
+  const hasActiveSwaps = useMemo(() => hasActiveHardwareSwaps(hardwareMapping), [hardwareMapping]);
+  const swapSummaryPairs = useMemo(() => getSwapSummaryPairs(hardwareMapping), [hardwareMapping]);
+  const effectivePreviewRemapped = previewRemapped && hasActiveSwaps;
+
+  const handleMappingChange = (nextMapping: Map<number, number>) => {
+    setHardwareMapping(nextMapping);
+    if (!hasActiveHardwareSwaps(nextMapping)) {
+      setPreviewRemapped(false);
+    }
+  };
+
+  const handleResetHardwareMapping = () => {
+    const identity = new Map<number, number>();
+    joystickDevices.forEach(d => identity.set(d.instance, d.instance));
+    setHardwareMapping(identity);
+    setPreviewRemapped(false);
+  };
+
+  // HTML5 Gamepad Listening Hook (uses active browser-to-XML pairing!)
   const { activeDevices } = useGamepadListener({
     isListening: isListeningMode,
+    gamepadToXmlMap: pairingSummary.browserToXml,
     onInputDetected: (evt) => {
       setLastDetectedInput(evt.scInputString);
       setSearchQuery(evt.scInputString);
     }
   });
-
-  // Extract Joysticks from parsed Document
-  const joystickDevices = useMemo<JoystickDeviceOption[]>(() => {
-    if (!doc) return [];
-    return doc.devices.filter((d): d is JoystickDeviceOption => d.type === 'joystick');
-  }, [doc]);
 
   // Run Conflict Audit with active device scope
   const conflictReport = useMemo(() => {
@@ -202,10 +274,13 @@ export const App: React.FC = () => {
     }
     setDoc(parsed);
     const initialMap = new Map<number, number>();
-    parsed.devices.forEach(d => {
-      if (d.type === 'joystick') initialMap.set(d.instance, d.instance);
+    resolveDocumentJoysticks(parsed).forEach(d => {
+      initialMap.set(d.instance, d.instance);
     });
     setHardwareMapping(initialMap);
+    setPreviewRemapped(false);
+    setManualGamepadPairing(new Map());
+    setPairingTargetJs(null);
     setActivePreset(presetName);
   };
 
@@ -255,10 +330,13 @@ export const App: React.FC = () => {
       const parsed = ActionMapsParser.parseXML(xml);
       setDoc(parsed);
       const initialMap = new Map<number, number>();
-      parsed.devices.forEach(d => {
-        if (d.type === 'joystick') initialMap.set(d.instance, d.instance);
+      resolveDocumentJoysticks(parsed).forEach(d => {
+        initialMap.set(d.instance, d.instance);
       });
       setHardwareMapping(initialMap);
+      setPreviewRemapped(false);
+      setManualGamepadPairing(new Map());
+      setPairingTargetJs(null);
       setActivePreset(presetName);
     } catch (err: any) {
       alert(`Error loading preset: ${err.message}`);
@@ -298,10 +376,13 @@ export const App: React.FC = () => {
           const parsed = ActionMapsParser.parseXML(content);
           setDoc(parsed);
           const initialMap = new Map<number, number>();
-          parsed.devices.forEach(d => {
-            if (d.type === 'joystick') initialMap.set(d.instance, d.instance);
+          resolveDocumentJoysticks(parsed).forEach(d => {
+            initialMap.set(d.instance, d.instance);
           });
           setHardwareMapping(initialMap);
+          setPreviewRemapped(false);
+          setManualGamepadPairing(new Map());
+          setPairingTargetJs(null);
           setActivePreset(file.name);
         }
       } catch (err: any) {
@@ -414,7 +495,7 @@ export const App: React.FC = () => {
     onSetActiveTab: setActiveTab,
     onSetSearchQuery: setSearchQuery,
     onSetDeviceScope: setDeviceScope,
-    onSetHardwareMapping: setHardwareMapping,
+    onSetHardwareMapping: handleMappingChange,
     onApplyDeviceOptions: handleApplyDeviceOptions,
     onSaveActionInputs: handleSaveActionInputs,
     onAutoFixConflict: handleAutoFix,
@@ -520,7 +601,7 @@ export const App: React.FC = () => {
           <button
             onClick={() => setIsHardwareStudioOpen(true)}
             className="btn-sci-fi text-[#ffb700] border-[#ffb700] hover:bg-[rgba(255,183,0,0.12)] shadow-[0_0_12px_rgba(255,183,0,0.25)]"
-            title="Open Hardware Studio: generate options, presets, or community hardware definitions"
+            title="Open Hardware Studio: add or edit a single device's XML <options> block (name, GUID, axis inversions) or generate a starter XML"
           >
             <Gamepad2 className="w-4 h-4" />
             Hardware Studio
@@ -566,7 +647,7 @@ export const App: React.FC = () => {
           <Sparkles className="w-4 h-4 text-[#ffb700]" />
           <div className="flex items-center gap-1.5 mr-1">
             <span className="text-[#94a3b8] font-semibold uppercase tracking-wider text-[11px]">Starter Presets:</span>
-            <span className="text-[10px] text-[#64748b] hidden sm:inline" title="Baseline example templates for popular setups. They do not alter engine rules.">(Templates)</span>
+            <span className="text-[10px] text-[#64748b] hidden sm:inline" title="Ready-made sample Star Citizen XML profiles you can load to explore or customize">(Sample Profiles)</span>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
@@ -661,6 +742,66 @@ export const App: React.FC = () => {
         </button>
       </div>
 
+      {/* Active Device Swap Preview Banner (visible across all tabs when swaps are staged) */}
+      {hasActiveSwaps && (
+        <div
+          data-testid="swap-preview-banner"
+          className="mb-6 p-3.5 rounded-lg border border-[#ffaa00]/50 bg-[rgba(255,170,0,0.09)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-[0_0_18px_rgba(255,170,0,0.12)]"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 flex-wrap">
+            <ArrowRightLeft className="w-4 h-4 text-[#ffaa00] shrink-0 mt-0.5 sm:mt-0" />
+            <div className="flex items-center flex-wrap gap-2">
+              <strong className="text-[#ffaa00] font-semibold">
+                Staged Device Swap Active:
+              </strong>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {swapSummaryPairs.map(pair => (
+                  <span
+                    key={`${pair.from}-${pair.to}`}
+                    className="font-mono px-2 py-0.5 rounded bg-[#090d15] border border-[#ffaa00]/40 text-[#ffaa00] font-bold text-[11px]"
+                  >
+                    js{pair.from} → js{pair.to}
+                  </span>
+                ))}
+              </div>
+              <span
+                className={`font-mono text-[11px] px-2 py-0.5 rounded border ${
+                  effectivePreviewRemapped
+                    ? 'bg-[rgba(255,170,0,0.2)] text-[#ffaa00] border-[#ffaa00]/50 font-bold'
+                    : 'bg-[rgba(0,240,255,0.12)] text-[#00f0ff] border-[#00f0ff]/35'
+                }`}
+              >
+                {effectivePreviewRemapped ? 'Viewing: Export Target IDs' : 'Viewing: Original XML IDs'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="toggle-swap-preview"
+              onClick={() => setPreviewRemapped(prev => !prev)}
+              className={`px-3 py-1 rounded text-xs font-mono font-semibold transition-all inline-flex items-center gap-1.5 border ${
+                effectivePreviewRemapped
+                  ? 'bg-[#ffaa00] text-black border-[#ffaa00]'
+                  : 'bg-[#090d15] text-[#ffaa00] border-[#ffaa00]/50 hover:bg-[#ffaa00] hover:text-black'
+              }`}
+              title="Toggle between viewing Original XML jsX IDs and remapped Export Target jsX IDs"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              {effectivePreviewRemapped ? 'Show Original XML IDs' : 'Preview Export IDs'}
+            </button>
+            <button
+              type="button"
+              onClick={handleResetHardwareMapping}
+              className="px-2.5 py-1 rounded text-xs font-mono text-[#cbd5e1] hover:text-white bg-[#090d15] border border-[#2d415f] hover:border-[#00f0ff] transition-colors"
+            >
+              Reset Swaps
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: Keybinding Matrix & Device Rack */}
       {activeTab === 'matrix' && (
         <div className="space-y-6">
@@ -669,8 +810,15 @@ export const App: React.FC = () => {
             <DeviceRack
               devices={joystickDevices}
               mapping={hardwareMapping}
-              onMappingChange={setHardwareMapping}
+              onMappingChange={handleMappingChange}
               activeGamepadIds={activeDevices}
+              connectedGamepads={connectedGamepads}
+              pairingSummary={pairingSummary}
+              pairingTargetJs={pairingTargetJs}
+              onStartPairing={setPairingTargetJs}
+              onCancelPairing={() => setPairingTargetJs(null)}
+              onManualPair={handleManualPair}
+              onClearPairing={handleClearPairing}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
             />
           )}
@@ -687,6 +835,9 @@ export const App: React.FC = () => {
             onEditAction={(mapName, action) => {
               setEditingTarget({ mapName, action });
             }}
+            devices={joystickDevices}
+            hardwareMapping={hardwareMapping}
+            previewRemapped={effectivePreviewRemapped}
           />
         </div>
       )}
@@ -700,6 +851,16 @@ export const App: React.FC = () => {
             onSelectDeviceIndex={setInspectorDeviceIndex}
             selectedInput={inspectorSelectedInput}
             onSelectInput={setInspectorSelectedInput}
+            resolvedDevices={joystickDevices}
+            connectedGamepads={connectedGamepads}
+            pairingSummary={pairingSummary}
+            pairingTargetJs={pairingTargetJs}
+            onStartPairing={setPairingTargetJs}
+            onCancelPairing={() => setPairingTargetJs(null)}
+            onManualPair={handleManualPair}
+            onClearPairing={handleClearPairing}
+            hardwareMapping={hardwareMapping}
+            previewRemapped={effectivePreviewRemapped}
             onSelectAction={(actionName) => {
               setSearchQuery(actionName);
               setActiveTab('matrix');
@@ -714,8 +875,15 @@ export const App: React.FC = () => {
             <DeviceRack
               devices={joystickDevices}
               mapping={hardwareMapping}
-              onMappingChange={setHardwareMapping}
+              onMappingChange={handleMappingChange}
               activeGamepadIds={activeDevices}
+              connectedGamepads={connectedGamepads}
+              pairingSummary={pairingSummary}
+              pairingTargetJs={pairingTargetJs}
+              onStartPairing={setPairingTargetJs}
+              onCancelPairing={() => setPairingTargetJs(null)}
+              onManualPair={handleManualPair}
+              onClearPairing={handleClearPairing}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
             />
           )}
@@ -734,6 +902,9 @@ export const App: React.FC = () => {
               setActiveTab('matrix');
             }}
             onAutoFix={handleAutoFix}
+            devices={joystickDevices}
+            hardwareMapping={hardwareMapping}
+            previewRemapped={effectivePreviewRemapped}
           />
         </div>
       )}
@@ -904,6 +1075,8 @@ export const App: React.FC = () => {
           isOpen={!!editingTarget}
           onClose={() => setEditingTarget(null)}
           onSave={handleSaveActionInputs}
+          gamepadToXmlMap={pairingSummary.browserToXml}
+          devices={joystickDevices}
         />
       )}
 

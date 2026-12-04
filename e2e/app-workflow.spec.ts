@@ -19,8 +19,8 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     await expect(page.getByText(/Action Maps:/i)).toBeVisible();
 
     // Check Device Rack renders default VKB joysticks
-    await expect(page.getByText(/VKBsim Gladiator EVO R/i)).toBeVisible();
-    await expect(page.getByText(/VKBsim Gladiator EVO L/i)).toBeVisible();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: /VKBsim Gladiator EVO R/i })).toBeVisible();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: /VKBsim Gladiator EVO L/i })).toBeVisible();
   });
 
   test('switches starter templates / presets seamlessly', async ({ page }) => {
@@ -46,11 +46,14 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     const inspectorTab = page.getByRole('button', { name: /Device Inspector & Live HUD/i });
     await inspectorTab.click();
     await expect(page.getByRole('heading', { name: /Hardware Device Inspector & Live Controller HUD/i })).toBeVisible();
+    await expect(page.getByText('XML Target: js1')).toBeVisible();
 
     // 3. Switch to Conflict Diagnostics tab
     const conflictTab = page.getByRole('button', { name: /Conflict Diagnostics/i });
     await conflictTab.click();
     await expect(page.getByRole('heading', { name: /Conflict Diagnostics Engine/i })).toBeVisible();
+    // Verify XML device product name context is shown alongside conflict inputs
+    await expect(page.getByTestId('conflict-device-name-0')).toContainText('VKBsim Gladiator EVO R');
 
     // 4. Return to Keybinding Matrix tab
     const matrixTab = page.getByRole('button', { name: /Keybinding Matrix/i });
@@ -128,17 +131,27 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
       await cardJs2.dispatchEvent('drop');
     }
 
-    // 3. Verify swapped export IDs are displayed
+    // 3. Verify swapped export IDs and Swap Preview Banner are displayed
     await expect(page.getByText('→ Export: js2')).toBeVisible();
     await expect(page.getByText('→ Export: js1')).toBeVisible();
+    const swapBanner = page.getByTestId('swap-preview-banner');
+    await expect(swapBanner).toBeVisible();
+    await expect(swapBanner).toContainText('Viewing: Original XML IDs');
+
+    // Toggle Export ID Preview ON and verify Matrix previews remapped IDs
+    const togglePreviewBtn = page.getByTestId('toggle-swap-preview');
+    await togglePreviewBtn.click();
+    await expect(swapBanner).toContainText('Viewing: Export Target IDs');
+    await expect(page.getByText('js2_pitch')).toBeVisible();
 
     // 4. Reset device mapping
     const resetButton = page.getByRole('button', { name: /Reset Mapping/i });
     await resetButton.click();
 
-    // 5. Verify swapped export badges are cleared
+    // 5. Verify swapped export badges and banner are cleared
     await expect(page.getByText('→ Export: js2')).not.toBeVisible();
     await expect(page.getByText('→ Export: js1')).not.toBeVisible();
+    await expect(swapBanner).not.toBeVisible();
   });
 
   test('imports custom Star Citizen actionmaps XML file', async ({ page }) => {
@@ -154,6 +167,36 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     // Verify imported devices are loaded into Device Rack
     await expect(page.locator('[draggable="true"]').filter({ hasText: /T\.16000M/i })).toBeVisible();
     await expect(page.locator('[draggable="true"]').filter({ hasText: /TWCS Throttle/i })).toBeVisible();
+  });
+
+  test('detects orphan jsX_ bindings lacking <options> blocks and displays warning in Device Rack', async ({ page }) => {
+    const orphanXml = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="orphan_pedals">
+  <CustomisationUIHeader label="OrphanPedals" description="" image="">
+    <devices>
+      <keyboard instance="1"/>
+      <mouse instance="1"/>
+      <joystick instance="1"/>
+    </devices>
+  </CustomisationUIHeader>
+  <options type="joystick" instance="1" Product="VKBsim Gladiator EVO R"/>
+  <actionmap name="spaceship_movement">
+    <action name="v_pitch"><rebind input="js1_pitch"/></action>
+    <action name="v_roll"><rebind input="js3_rotx"/></action>
+  </actionmap>
+</ActionMaps>`;
+
+    const fileInput = page.locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      name: 'orphan_pedals.xml',
+      mimeType: 'text/xml',
+      buffer: Buffer.from(orphanXml, 'utf-8')
+    });
+
+    await expect(page.getByText('orphan_pedals.xml')).toBeVisible();
+    await expect(page.getByText('Load Screen Row 1 (JoyStick) → XML js1')).toBeVisible();
+    await expect(page.getByTestId('orphan-badge-js3')).toBeVisible();
+    await expect(page.getByText(/1 Unregistered Device/i)).toBeVisible();
   });
 
   test('evaluates Conflict Diagnostics filters and executes obsolete action quick-fix', async ({ page }) => {

@@ -22,7 +22,7 @@ Configuring complex HOTAS, HOSAS, pedals, and button boxes in Star Citizen's nat
 
 - **Bypasses the In-Game 4-Device Limitation**: Star Citizen's console command `pp_resortdevices` breaks whenever more than 4 input devices are connected. When Windows re-orders your USB controller IDs on reboot, your bindings break. Keybinding Architect allows you to drag-and-drop controller cards to re-order devices and rewrites `jsX_` prefixes across the entire XML AST in seconds.
 - **Intelligent 4-Tier Conflict Diagnostics**: Differentiates harmless overlaps in mutually exclusive flight/ground modes from lethal collisions. Analyzes temporal mechanics (`multiTap`, `press`, `hold`, Master Modes SCM/NAV) and warns you before accidental inputs trigger fatal actions like Self-Destruct, Eject, or Jettison Cargo.
-- **Live Hardware Listening Mode**: Powered by the HTML5 Gamepad API. Press any physical button or deflect any analog stick or pedal on your desk, and the UI immediately detects the input and filters to the corresponding binding.
+- **Live Hardware Listening & Browser-to-XML Pairing**: Powered by the HTML5 Gamepad API. Auto-matches distinct peripherals by USB VID/PID or product name and provides one-click **Identify / Press Button** pairing for identical dual sticks—bridging browser HID slot order to Star Citizen's XML `jsX_` IDs across Listen Mode, Binding Capture, and the Live HUD.
 - **Lossless CryEngine XML Round-Tripping**: Never discards device `<options>` blocks (axis inversions, sensitivity curves, product GUIDs) and preserves concurrent secondary `<addbind>` inputs alongside primary `<rebind>` overrides.
 - **WebMCP Browser AI Agent Ready (`document.modelContext`)**: Exposes 9 structured client-side tools (`get_profile_summary`, `audit_conflicts`, `search_bindings_and_catalog`, `find_unused_joystick_inputs`, `set_action_binding`, `auto_fix_obsolete_conflicts`, `remap_joystick_instances`, `configure_joystick_options`, and `workspace_control`) so W3C WebMCP-compatible browser AI assistants (e.g., Chrome with `chrome://flags/#enable-webmcp-testing` and a WebMCP agent host) can audit, search, edit, and download flight profiles deterministically in memory.
 
@@ -30,13 +30,13 @@ Configuring complex HOTAS, HOSAS, pedals, and button boxes in Star Citizen's nat
 
 ## Feature Showcase
 
-### 1. Visual Hardware Device Rack & Re-Indexing
-Re-order your physical flight sticks with intuitive drag-and-drop. Easily swap Joystick 1 and Joystick 2 or assign secondary throttles and pedals without losing custom axis calibrations or curves.
+### 1. Visual Hardware Device Rack, Orphan Discovery & Re-Indexing
+Re-order your physical flight sticks with intuitive drag-and-drop and toggle **Preview Export IDs** to inspect remapped `jsX_` bindings before exporting. Each card displays its corresponding Star Citizen **Load Control Profile** row (`<CustomisationUIHeader><devices>`), automatically detects orphan `jsX_` bindings missing an `<options>` block, and lets you pair live browser gamepads directly to XML device IDs.
 
 ![Visual Hardware Device Rack](docs/images/main_dashboard.png)
 
 ### 2. Intelligent Conflict Diagnostics Engine
-Filter and audit bindings across four severity tiers:
+Filter and audit bindings across four severity tiers—with XML device product names displayed directly beside every `jsX_` input tag so you immediately know which peripheral owns each conflict:
 - **Fatal Collisions (Red)**: Direct execution collisions or lethal hold-vs-press overlaps (e.g. `v_eject` vs. `v_lights_toggle`).
 - **Input Warnings (Amber)**: Latency buffer penalties (~250ms tap buffer delay caused by pairing double-tap with single-tap).
 - **Subsumed Redundancies (Purple)**: Actions where one command functionally encompasses the other (e.g. `v_flightready` + `v_power_set_on`).

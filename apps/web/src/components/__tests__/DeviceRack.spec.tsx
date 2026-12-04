@@ -175,7 +175,7 @@ describe('DeviceRack Component', () => {
       />
     );
 
-    const studioBtn = screen.getByText('Hardware Studio & Presets');
+    const studioBtn = screen.getByText('Add / Configure Device');
     expect(studioBtn).toBeDefined();
 
     fireEvent.click(studioBtn);
@@ -208,5 +208,101 @@ describe('DeviceRack Component', () => {
     const xBtn = buttons.find(b => b.className.includes('hover:text-white transition-colors'));
     if (xBtn) fireEvent.click(xBtn);
     expect(screen.queryByText(/The Broken In-Game Command:/i)).toBeNull();
+  });
+
+  it('displays orphan device warning badge, Load Screen Row mapping, and expanded SC console guidance', () => {
+    const devicesWithOrphan = [
+      {
+        ...sampleDevices[0],
+        displayName: 'VKBsim Gladiator EVO R',
+        isOrphan: false,
+        bindingCount: 8,
+        loadScreenRow: 1,
+        loadScreenSource: 'header' as const
+      },
+      {
+        type: 'joystick' as const,
+        instance: 3,
+        productName: 'Unregistered Device (js3)',
+        displayName: 'Unregistered Device (js3)',
+        inversions: {},
+        isOrphan: true,
+        bindingCount: 4,
+        loadScreenSource: 'missing' as const
+      }
+    ];
+
+    render(
+      <DeviceRack
+        devices={devicesWithOrphan}
+        mapping={new Map([[1, 1], [3, 3]])}
+        onMappingChange={vi.fn()}
+        activeGamepadIds={[]}
+      />
+    );
+
+    expect(screen.getByText('Load Screen Row 1 (JoyStick) → XML js1')).toBeDefined();
+    expect(screen.getByTestId('orphan-badge-js3')).toBeDefined();
+    expect(screen.getByText(/1 Unregistered Device/i)).toBeDefined();
+    expect(screen.getByText('Not listed in Load Profile header')).toBeDefined();
+
+    // Open expanded help modal and verify all Star Citizen guidance points
+    fireEvent.click(screen.getByTitle(/Learn what the Device Rack does/i));
+    expect(screen.getAllByText(/i_DumpDeviceInformation/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Profiles\\default\\actionmaps\.xml/i)).toBeDefined();
+    expect(screen.getByText(/Controls\\Mappings\\layout_\*_exported\.xml/i)).toBeDefined();
+    expect(screen.getByText(/Duplicate Slot Trap/i)).toBeDefined();
+  });
+
+  it('renders live browser gamepad pairing controls and triggers Identify / manual pairing callbacks', () => {
+    const onStartPairing = vi.fn();
+    const onManualPair = vi.fn();
+    const connectedGamepads = [
+      {
+        index: 0,
+        id: 'VKBsim Gladiator EVO (Vendor: 231d Product: 0200)',
+        displayName: 'VKBsim Gladiator EVO',
+        buttons: 32,
+        axes: 6,
+        vidPid: { vid: '231d', pid: '0200' }
+      },
+      {
+        index: 1,
+        id: 'VKBsim Gladiator EVO (Vendor: 231d Product: 0200)',
+        displayName: 'VKBsim Gladiator EVO',
+        buttons: 32,
+        axes: 6,
+        vidPid: { vid: '231d', pid: '0200' }
+      }
+    ];
+
+    render(
+      <DeviceRack
+        devices={sampleDevices}
+        mapping={new Map([[1, 1], [2, 2]])}
+        onMappingChange={vi.fn()}
+        activeGamepadIds={[]}
+        connectedGamepads={connectedGamepads}
+        pairingSummary={{
+          browserToXml: new Map(),
+          xmlToBrowser: new Map(),
+          ambiguousBrowserIndices: new Set([0, 1]),
+          unmatchedBrowserIndices: new Set()
+        }}
+        onStartPairing={onStartPairing}
+        onManualPair={onManualPair}
+      />
+    );
+
+    expect(screen.getByTestId('gamepad-ambiguity-banner')).toBeDefined();
+    expect(screen.getByText(/2 Live Browser Gamepads/i)).toBeDefined();
+
+    const identifyBtns = screen.getAllByRole('button', { name: /Identify \/ Press Button/i });
+    fireEvent.click(identifyBtns[0]);
+    expect(onStartPairing).toHaveBeenCalledWith(1);
+
+    const slotSelect = screen.getByLabelText('Pair browser gamepad to XML js1');
+    fireEvent.change(slotSelect, { target: { value: '1' } });
+    expect(onManualPair).toHaveBeenCalledWith(1, 1);
   });
 });

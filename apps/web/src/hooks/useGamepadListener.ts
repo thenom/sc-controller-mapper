@@ -5,6 +5,8 @@ import { decodeHatAxis, isHatRestSentinel } from '../utils/gamepadHatDecoder';
 interface UseGamepadListenerOptions {
   isListening: boolean;
   axisThreshold?: number; // Default 0.65
+  /** Optional explicit mapping from browser gamepad.index (0-based) to XML jsX instance (1-based) */
+  gamepadToXmlMap?: Map<number, number>;
   onInputDetected: (input: GamepadDetectedInput) => void;
 }
 
@@ -16,10 +18,13 @@ interface UseGamepadListenerOptions {
 export function useGamepadListener({
   isListening,
   axisThreshold = 0.65,
+  gamepadToXmlMap,
   onInputDetected
 }: UseGamepadListenerOptions) {
   const [activeDevices, setActiveDevices] = useState<string[]>([]);
   const animFrameId = useRef<number | null>(null);
+  const gamepadToXmlMapRef = useRef<Map<number, number> | undefined>(gamepadToXmlMap);
+  gamepadToXmlMapRef.current = gamepadToXmlMap;
 
   // Track button state to trigger only on leading-edge (press down)
   const prevButtonStates = useRef<Map<string, boolean>>(new Map());
@@ -44,7 +49,9 @@ export function useGamepadListener({
       if (!gp || !gp.connected) continue;
 
       detectedNames.push(gp.id);
-      const logicalInstance = gIdx + 1; // Star Citizen convention: js1, js2...
+      const slotIndex = gp.index ?? gIdx;
+      const mappedInstance = gamepadToXmlMapRef.current?.get(slotIndex);
+      const logicalInstance = mappedInstance ?? (slotIndex + 1); // Paired XML jsX, fallback to slot + 1
 
       // 1. Sample Buttons
       for (let bIdx = 0; bIdx < gp.buttons.length; bIdx++) {

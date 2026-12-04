@@ -28,9 +28,14 @@ import {
   Eye,
   EyeOff
 } from 'lucide-react';
-import { CatalogManager } from '@sc-mapping/parser';
+import { ActionMapsExporter, CatalogManager } from '@sc-mapping/parser';
 import { ConflictResolver } from '@sc-mapping/resolver';
 import { AddCustomActionModal } from './AddCustomActionModal';
+import {
+  resolveDocumentJoysticks,
+  getDeviceContextForInput,
+  type ResolvedJoystickDevice
+} from '../utils/devicePairing';
 
 interface BindingTableProps {
   doc: ActionMapsDocument | null;
@@ -41,6 +46,9 @@ interface BindingTableProps {
   onToggleListening: () => void;
   lastDetectedInput: string | null;
   onEditAction: (mapName: string, action: ActionBinding) => void;
+  devices?: ResolvedJoystickDevice[];
+  hardwareMapping?: Map<number, number>;
+  previewRemapped?: boolean;
 }
 
 const ITEMS_PER_PAGE = 50;
@@ -53,7 +61,10 @@ export const BindingTable: React.FC<BindingTableProps> = ({
   isListeningMode,
   onToggleListening,
   lastDetectedInput,
-  onEditAction
+  onEditAction,
+  devices,
+  hardwareMapping,
+  previewRemapped = false
 }) => {
   const [selectedMap, setSelectedMap] = useState<string>('all');
   const [selectedDevice, setSelectedDevice] = useState<string>('all');
@@ -63,6 +74,10 @@ export const BindingTable: React.FC<BindingTableProps> = ({
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
 
   const catalogManager = useMemo(() => new CatalogManager(), []);
+  const effectiveDevices = useMemo(
+    () => (devices && devices.length > 0 ? devices : resolveDocumentJoysticks(doc)),
+    [devices, doc]
+  );
 
   // Set of actions that have fatal conflicts, warnings, or redundancies
   const actionConflictMap = useMemo(() => {
@@ -247,7 +262,16 @@ export const BindingTable: React.FC<BindingTableProps> = ({
         inputs.some(i => {
           const raw = i.input.toLowerCase();
           const stripped = stripMod(raw);
-          return raw.includes(q) || stripped.includes(q) || stripped === q;
+          if (raw.includes(q) || stripped.includes(q) || stripped === q) return true;
+          if (hardwareMapping && hardwareMapping.size > 0) {
+            const rewritten = ActionMapsExporter.rewriteHardwareInput(i.input, hardwareMapping).toLowerCase();
+            if (rewritten.includes(q) || stripMod(rewritten) === q) return true;
+          }
+          const devCtx = getDeviceContextForInput(i.input, effectiveDevices);
+          if (devCtx && (devCtx.displayName.toLowerCase().includes(q) || devCtx.fullName.toLowerCase().includes(q))) {
+            return true;
+          }
+          return false;
         })
       ) {
         return true;
@@ -339,7 +363,7 @@ export const BindingTable: React.FC<BindingTableProps> = ({
     }
 
     return result;
-  }, [doc, searchQuery, selectedMap, selectedDevice, bindingFilter, catalogManager]);
+  }, [doc, searchQuery, selectedMap, selectedDevice, bindingFilter, catalogManager, effectiveDevices, hardwareMapping]);
 
   // Reset page when search or filters change
   React.useEffect(() => {
@@ -446,19 +470,33 @@ export const BindingTable: React.FC<BindingTableProps> = ({
 
           {/* Device Filter Buttons */}
           <div className="flex items-center gap-1 bg-[#090d15] p-1 rounded border border-[#2d415f] flex-wrap">
-            {availableDevices.map((dev) => (
-              <button
-                key={dev}
-                onClick={() => setSelectedDevice(dev)}
-                className={`px-2 py-1 text-xs font-mono rounded transition-all ${
-                  selectedDevice === dev
-                    ? 'bg-[#00e5ff] text-black font-bold'
-                    : 'text-[#8492a6] hover:text-white'
-                }`}
-              >
-                {dev.toUpperCase()}
-              </button>
-            ))}
+            {availableDevices.map((dev) => {
+              const jsMatch = dev.match(/^js(\d+)$/i);
+              const devInfo = jsMatch
+                ? effectiveDevices.find(d => d.instance === parseInt(jsMatch[1], 10))
+                : undefined;
+              const targetInst = devInfo && hardwareMapping ? (hardwareMapping.get(devInfo.instance) ?? devInfo.instance) : undefined;
+              const btnTitle = devInfo
+                ? `${dev.toUpperCase()}: ${devInfo.productName}${targetInst && targetInst !== devInfo.instance ? ` (Exports as js${targetInst})` : ''}`
+                : dev === 'all'
+                  ? 'Show all devices'
+                  : `Filter by ${dev.toUpperCase()}`;
+
+              return (
+                <button
+                  key={dev}
+                  onClick={() => setSelectedDevice(dev)}
+                  title={btnTitle}
+                  className={`px-2 py-1 text-xs font-mono rounded transition-all ${
+                    selectedDevice === dev
+                      ? 'bg-[#00e5ff] text-black font-bold'
+                      : 'text-[#8492a6] hover:text-white'
+                  }`}
+                >
+                  {dev.toUpperCase()}
+                </button>
+              );
+            })}
           </div>
 
           {/* Binding Status Filter: All / Bound / Unbound */}
@@ -617,19 +655,58 @@ export const BindingTable: React.FC<BindingTableProps> = ({
                       ) : (
                         <div className="input-chips-container">
                           {action.inputs.map((inp, iIdx) => {
-                            const badgeColor = getDeviceBadgeColor(inp.devicePrefix);
+                            const isUnboundSlot = !inp.hardwareKey || inp.hardwareKey === '' || inp.input.endsWith('_');
+                            const deviceCtx = !isUnboundSlot ? getDeviceContextForInput(inp.input, effectiveDevices) : null;
+                            const rewrittenInput = !isUnboundSlot && hardwareMapping && hardwareMapping.size > 0
+                              ? ActionMapsExporter.rewriteHardwareInput(inp.input, hardwareMapping)
+                              : inp.input;
+                            const isSwapped = rewrittenInput !== inp.input;
+                            const displayedInput = previewRemapped && isSwapped ? rewrittenInput : inp.input;
+                            const effectivePrefix = previewRemapped && isSwapped && deviceCtx && hardwareMapping
+                              ? `js${hardwareMapping.get(deviceCtx.instance) ?? deviceCtx.instance}`
+                              : inp.devicePrefix;
+                            const badgeColor = getDeviceBadgeColor(effectivePrefix);
+                            const targetInst = deviceCtx && hardwareMapping
+                              ? (hardwareMapping.get(deviceCtx.instance) ?? deviceCtx.instance)
+                              : undefined;
+                            const chipTitle = deviceCtx
+                              ? `${inp.input} — ${deviceCtx.fullName}${isSwapped ? ` (Exports as ${rewrittenInput})` : ''}`
+                              : inp.input;
 
                             return (
                               <div
                                 key={iIdx}
                                 className={`input-chip ${badgeColor}`}
+                                title={chipTitle}
                               >
-                                {(!inp.hardwareKey || inp.hardwareKey === '' || inp.input.endsWith('_')) ? (
+                                {isUnboundSlot ? (
                                   <span className="font-mono text-xs text-[#94a3b8] italic mr-1">
                                     [Unbound on {inp.devicePrefix.toUpperCase()}]
                                   </span>
                                 ) : (
-                                  <span className="font-mono font-bold text-white mr-1">{inp.input}</span>
+                                  <span className="font-mono font-bold text-white mr-1">{displayedInput}</span>
+                                )}
+
+                                {deviceCtx && (
+                                  <span
+                                    className="text-[10px] font-sans text-[#cbd5e1]/80 max-w-[135px] truncate"
+                                    title={deviceCtx.fullName}
+                                  >
+                                    • {deviceCtx.displayName}
+                                  </span>
+                                )}
+
+                                {isSwapped && deviceCtx && targetInst !== undefined && (
+                                  <span
+                                    className="chip-tag text-[#ffaa00]"
+                                    title={
+                                      previewRemapped
+                                        ? `Previewing export ID (${rewrittenInput}); original XML is ${inp.input}`
+                                        : `Will export as ${rewrittenInput}`
+                                    }
+                                  >
+                                    {previewRemapped ? `xml:js${deviceCtx.instance}` : `→js${targetInst}`}
+                                  </span>
                                 )}
 
                                 {inp.bindType === 'addbind' && (

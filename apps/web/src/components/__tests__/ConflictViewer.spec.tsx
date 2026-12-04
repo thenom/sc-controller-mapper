@@ -281,4 +281,60 @@ describe('ConflictViewer Component', () => {
     if (xBtn) fireEvent.click(xBtn);
     expect(screen.queryByText(/Conflict Diagnostics • Architecture Guide/i)).toBeNull();
   });
+
+  it('displays XML device product names next to jsX_ inputs and previews swapped export IDs', () => {
+    const resolvedDevices = [
+      {
+        type: 'joystick' as const,
+        instance: 1,
+        productName: 'Thrustmaster Warthog Stick {0402044F-0000-0000-0000-504944564944}',
+        displayName: 'Thrustmaster Warthog Stick',
+        inversions: {},
+        isOrphan: false,
+        bindingCount: 5,
+        loadScreenRow: 1,
+        loadScreenSource: 'header' as const,
+        vidPid: { vid: '044f', pid: '0402' }
+      }
+    ];
+    const swappedMapping = new Map<number, number>([[1, 2], [2, 1]]);
+
+    const { rerender } = render(
+      <ConflictViewer
+        report={sampleReport}
+        deviceScope="all"
+        onDeviceScopeChange={vi.fn()}
+        onSelectAction={vi.fn()}
+        devices={resolvedDevices}
+        hardwareMapping={swappedMapping}
+        previewRemapped={false}
+      />
+    );
+
+    // Device name badge rendered next to js1_ inputs
+    expect(screen.getAllByText('Thrustmaster Warthog Stick').length).toBeGreaterThanOrEqual(1);
+    // Shows export indicator when not in preview mode
+    expect(screen.getByText('→ Export: js2_y')).toBeDefined();
+
+    // Toggle previewRemapped ON -> shows remapped js2_y with original XML badge
+    rerender(
+      <ConflictViewer
+        report={sampleReport}
+        deviceScope="all"
+        onDeviceScopeChange={vi.fn()}
+        onSelectAction={vi.fn()}
+        devices={resolvedDevices}
+        hardwareMapping={swappedMapping}
+        previewRemapped={true}
+      />
+    );
+
+    expect(screen.getByText('js2_y')).toBeDefined();
+    expect(screen.getByText('XML: js1_y')).toBeDefined();
+
+    // Search by device product name matches conflicts on that stick
+    const searchInput = screen.getByPlaceholderText(/Search conflicting actions/i);
+    fireEvent.change(searchInput, { target: { value: 'Warthog' } });
+    expect(screen.getByText('v_pitch')).toBeDefined();
+  });
 });
