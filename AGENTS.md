@@ -46,10 +46,11 @@ sc-mapping/
 ├── apps/
 │   └── web/                      # React 18 / Vite Web Application
 │       └── src/
-│           ├── components/       # DeviceRack.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, etc.
+│           ├── components/       # DeviceRack.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
 │           ├── data/             # referralCodes.ts (community supporter referral pool)
 │           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
 │           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), gamepadHatDecoder.ts
+│           ├── public/           # guides.html (standalone guides & domain diagram), privacy.html, sitemap.xml
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
 │   └── app-workflow.spec.ts      # Complete user journey tests (presets, matrix, modals, XML export)

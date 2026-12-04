@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Setup Guides, Stick ID Architecture &amp; FAQ — Star Citizen Keybinding Architect (scbind.com)</title>
+    <meta
+      name="description"
+      content="Complete guide to Star Citizen HOTAS/HOSAS device mapping: Windows DirectInput vs Browser Gamepad API, pp_resortdevices joystick 1 2, i_DumpDeviceInformation, actionmaps.xml vs exported layouts, Master Modes conflicts, and scbind tools."
+    />
+    <link rel="canonical" href="https://scbind.com/guides.html" />
+    <style>
+      :root {
+        --bg: #06090f;
+        --panel: rgba(14, 20, 32, 0.94);
+        --surface: #090d15;
+        --border: #2d415f;
+        --cyan: #00f0ff;
+        --green: #00ff88;
+        --amber: #ffb700;
+        --red: #ff2a4b;
+        --purple: #c084fc;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(circle at 12% 8%, rgba(0, 240, 255, 0.06) 0%, transparent 45%),
+          radial-gradient(circle at 88% 90%, rgba(255, 183, 0, 0.05) 0%, transparent 45%);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        line-height: 1.65;
+        margin: 0;
+        padding: 2rem 1rem 4rem;
+      }
+      .container {
+        max-width: 960px;
+        margin: 0 auto;
+        background: var(--panel);
+        border: 1px solid rgba(56, 82, 120, 0.45);
+        border-radius: 12px;
+        padding: 2rem;
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
+      }
+      .nav-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-back {
+        color: var(--cyan);
+        text-decoration: none;
+        font-weight: 700;
+        font-size: 0.92rem;
+      }
+      .nav-back:hover {
+        text-decoration: underline;
+      }
+      .toc {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .toc a {
+        text-decoration: none;
+        font-size: 0.78rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color: #cbd5e1;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 0.3rem 0.65rem;
+        border-radius: 5px;
+      }
+      .toc a:hover {
+        color: var(--cyan);
+        border-color: var(--cyan);
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.75rem;
+        color: #ffffff;
+        letter-spacing: 0.03em;
+      }
+      .subtitle {
+        color: var(--muted);
+        margin: 0 0 1.75rem;
+        font-size: 0.95rem;
+      }
+      h2 {
+        margin-top: 2.5rem;
+        padding-bottom: 0.45rem;
+        border-bottom: 1px solid var(--border);
+        font-size: 1.2rem;
+        color: var(--cyan);
+        letter-spacing: 0.03em;
+      }
+      h3 {
+        margin-top: 1.25rem;
+        margin-bottom: 0.4rem;
+        font-size: 1rem;
+        color: #ffffff;
+      }
+      a {
+        color: var(--cyan);
+      }
+      code {
+        background: var(--surface);
+        border: 1px solid #1e293b;
+        padding: 0.1rem 0.35rem;
+        border-radius: 4px;
+        color: var(--cyan);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.88em;
+      }
+      .layer-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        margin: 1.25rem 0 1.75rem;
+      }
+      .layer-box {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.15rem;
+      }
+      .layer-box.amber {
+        border-color: rgba(255, 183, 0, 0.45);
+      }
+      .layer-box.cyan {
+        border-color: rgba(0, 240, 255, 0.55);
+        background: rgba(0, 240, 255, 0.04);
+      }
+      .layer-badge {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.18rem 0.55rem;
+        border-radius: 4px;
+        margin-bottom: 0.6rem;
+        background: #1e293b;
+        color: #e2e8f0;
+        border: 1px solid #475569;
+      }
+      .layer-badge.amber {
+        background: rgba(255, 183, 0, 0.14);
+        color: var(--amber);
+        border-color: rgba(255, 183, 0, 0.4);
+      }
+      .layer-badge.cyan {
+        background: rgba(0, 240, 255, 0.15);
+        color: var(--cyan);
+        border-color: rgba(0, 240, 255, 0.45);
+      }
+      .arrow-row {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 2.5rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 0.85rem;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 0.75rem;
+      }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 0.75rem;
+      }
+      .sub-card {
+        background: #060910;
+        border: 1px solid #1e293b;
+        border-radius: 6px;
+        padding: 0.85rem;
+        font-size: 0.87rem;
+      }
+      .sub-card.cyan-border {
+        border-color: rgba(0, 240, 255, 0.4);
+      }
+      .sub-card.green-border {
+        border-color: rgba(0, 255, 136, 0.4);
+      }
+      .callout {
+        padding: 0.9rem 1rem;
+        border-radius: 8px;
+        margin: 1rem 0;
+        font-size: 0.88rem;
+      }
+      .callout-amber {
+        background: rgba(255, 183, 0, 0.08);
+        border: 1px solid rgba(255, 183, 0, 0.4);
+      }
+      .callout-green {
+        background: rgba(0, 255, 136, 0.06);
+        border: 1px solid rgba(0, 255, 136, 0.35);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        font-size: 0.86rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.6rem 0.75rem;
+        border-bottom: 1px solid #1e293b;
+        vertical-align: top;
+      }
+      th {
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        border-bottom-color: var(--border);
+      }
+      ul,
+      ol {
+        padding-left: 1.3rem;
+      }
+      li {
+        margin-bottom: 0.4rem;
+      }
+      .footer {
+        margin-top: 2.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.85rem;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <nav class="nav-bar" aria-label="Guide navigation">
+        <a class="nav-back" href="/">&larr; Return to Keybinding Architect Workspace</a>
+        <div class="toc">
+          <a href="#domain-map">1. Domain Map &amp; IDs</a>
+          <a href="#pp-resortdevices">2. pp_resortdevices</a>
+          <a href="#scbind-tools">3. Which scbind Tool?</a>
+          <a href="#conflicts-faq">4. Conflicts &amp; XML FAQ</a>
+        </div>
+      </nav>
+
+      <h1>Star Citizen Controller Setup Guides &amp; Architecture Reference</h1>
+      <p class="subtitle">
+        A visual breakdown of how physical USB sticks, Windows DirectInput, the browser Gamepad API, Star Citizen&apos;s live profile, and <code>scbind.com</code> fit together.
+      </p>
+
+      <!-- SECTION 1 -->
+      <section id="domain-map">
+        <h2>1. Domain Architecture Map: Where Each Stick ID Lives</h2>
+        <p>
+          Most multi-device confusion happens because <strong>Windows DirectInput</strong>, your <strong>Web Browser</strong>, and <strong>Star Citizen&apos;s XML files</strong> each maintain their own numbering layer. Here is how they stack from your desk down to <code>scbind.com</code>:
+        </p>
+
+        <div class="layer-stack">
+          <div class="layer-box">
+            <div class="layer-badge">Layer 1 &bull; Physical Desk Hardware (USB / HID)</div>
+            <p style="margin: 0;">
+              <strong>Your Connected Peripherals:</strong> Flight sticks, omni-throttles, throttle quadrants, rudder pedals, and button boxes. Each physical controller identifies itself over USB via a hardware Vendor ID (VID) and Product ID (PID) and reports raw 0-based button and axis signals.
+            </p>
+          </div>
+
+          <div class="arrow-row">
+            <span style="color: #00f0ff;">&darr; Windows Driver Stack</span>
+            <span style="color: #00ff88;">&darr; Web Browser HID</span>
+          </div>
+
+          <div class="layer-box">
+            <div class="layer-badge amber">Layer 2 &bull; Enumeration Layer (Why Numbers Diverge)</div>
+            <div class="grid-2">
+              <div class="sub-card cyan-border">
+                <strong style="color: #00f0ff;">Path A: Windows DirectInput (Used by Star Citizen)</strong>
+                <ul>
+                  <li>Enumerates sticks dynamically — <strong>can shuffle across reboots</strong>, sleep/wake, or USB hub power resets even without unplugging cables.</li>
+                  <li>In-game console <code>i_DumpDeviceInformation</code> prints <strong>0-based</strong> indices (<code>0, 1, 2...</code>).</li>
+                  <li>Star Citizen uses <strong>1-based</strong> slots: <code>1:</code> (<code>js1</code>), <code>2:</code> (<code>js2</code>), <code>3:</code> (<code>js3</code>).</li>
+                </ul>
+              </div>
+              <div class="sub-card green-border">
+                <strong style="color: #00ff88;">Path B: Browser Gamepad API (Live Testing Only)</strong>
+                <ul>
+                  <li>Chromium/Edge/Firefox enumerate sticks in <strong>0-based</strong> wake-up order: <code>Browser Slot #0, #1, #2...</code>.</li>
+                  <li>Often differs from Star Citizen&apos;s DirectInput <code>1:, 2:, 3:</code> order.</li>
+                  <li>Paired inside <code>scbind</code> via <strong>Identify / Press Button</strong> strictly for live button testing — <strong>never rewrites your XML</strong>.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-row">
+            <span style="color: #00f0ff;">&darr; DirectInput 1:, 2:, 3: &rarr; Star Citizen</span>
+            <span style="color: #00ff88;">&darr; Browser Slot # &rarr; scbind Live HUD</span>
+          </div>
+
+          <div class="layer-box amber">
+            <div class="layer-badge amber">Layer 3 &bull; Star Citizen Game Engine (Live In-Game State)</div>
+            <div class="grid-3">
+              <div class="sub-card">
+                <strong>Load Control Profile Screen</strong>
+                <p style="margin: 0.4rem 0 0; color: #94a3b8;">
+                  Lists anonymous <code>JoyStick</code> rows from <code>&lt;CustomisationUIHeader&gt;</code> on the left and maps them to live DirectInput <code>1:, 2:, 3:</code> on the right.
+                </p>
+              </div>
+              <div class="sub-card">
+                <strong>In-Game Console (<code>~</code>)</strong>
+                <p style="margin: 0.4rem 0 0; color: #94a3b8;">
+                  <code>pp_resortdevices joystick 1 2</code> swaps two slots (<code>js1 &harr; js2</code>) in memory and updates live <code>actionmaps.xml</code>. <strong>4-device max.</strong>
+                </p>
+              </div>
+              <div class="sub-card">
+                <strong>Live Active Profile</strong>
+                <p style="margin: 0.4rem 0 0; color: #94a3b8;">
+                  <code>USER\Client\0\Profiles\default\actionmaps.xml</code> holds your live bindings. Omitted actions fall back to <code>defaultProfile.xml</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-row">
+            <span style="color: #00f0ff;">&darr; In-Game Export / Import (Static Snapshots — NOT updated by pp_resortdevices)</span>
+          </div>
+
+          <div class="layer-box cyan">
+            <div class="layer-badge cyan">Layer 4 &bull; Exported Snapshots &amp; scbind Management Layer (100% Local Browser)</div>
+            <p style="margin: 0 0 0.75rem; font-size: 0.88rem; color: #cbd5e1;">
+              Static layout files live in <code>USER\Client\0\Controls\Mappings\layout_*_exported.xml</code>. Import them into <code>scbind.com</code> to inspect, swap sticks, or audit conflicts locally:
+            </p>
+            <div class="grid-4">
+              <div class="sub-card">
+                <strong style="color: #00f0ff;">Device Rack</strong>
+                <p style="margin: 0.35rem 0 0; color: #cbd5e1; font-size: 0.82rem;">
+                  Drag-and-drop to rewrite <code>jsX_</code> across the XML on export (no 4-device limit), detect orphan <code>jsX_</code> bindings, and see SC Load Screen Rows.
+                </p>
+              </div>
+              <div class="sub-card">
+                <strong style="color: #00ff88;">Device Inspector</strong>
+                <p style="margin: 0.35rem 0 0; color: #cbd5e1; font-size: 0.82rem;">
+                  Pairs <code>Browser Slot #</code> to <code>XML jsX</code> so pressing a button lights up its exact Star Citizen code and mapped commands.
+                </p>
+              </div>
+              <div class="sub-card">
+                <strong style="color: #ffb700;">Hardware Studio</strong>
+                <p style="margin: 0.35rem 0 0; color: #cbd5e1; font-size: 0.82rem;">
+                  Adds or edits a single stick&apos;s XML <code>&lt;options&gt;</code> block (name, GUID, axis inversions) — separate from full binding presets.
+                </p>
+              </div>
+              <div class="sub-card">
+                <strong style="color: #c084fc;">Matrix &amp; Conflicts</strong>
+                <p style="margin: 0.35rem 0 0; color: #cbd5e1; font-size: 0.82rem;">
+                  Edits <code>&lt;rebind&gt;</code> / <code>&lt;addbind&gt;</code>, preserves explicit unbinds, and audits Master Modes / temporal collisions.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h3>Quick Terminology Translation Table</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Term You See</th>
+              <th>Domain Layer</th>
+              <th>What It Means In-Game</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>XML ID: js1 / js2</code></td>
+              <td>Star Citizen XML</td>
+              <td>1-based stick prefix inside XML (<code>js1_button4</code>). Matches in-game <strong>1:</strong>, <strong>2:</strong>, <strong>3:</strong>.</td>
+            </tr>
+            <tr>
+              <td><code>&rarr; Export: js2</code></td>
+              <td>scbind Device Rack</td>
+              <td>The new Star Citizen <code>jsX_</code> slot this stick&apos;s bindings will be rewritten to when you click <strong>Export XML</strong>.</td>
+            </tr>
+            <tr>
+              <td><strong>Load Screen Row 1</strong></td>
+              <td>SC Profile Header</td>
+              <td>Top-to-bottom anonymous <code>JoyStick</code> row on SC&apos;s <em>Load Control Profile</em> screen (from <code>&lt;CustomisationUIHeader&gt;</code>).</td>
+            </tr>
+            <tr>
+              <td><code>Browser Slot #0</code></td>
+              <td>Web Gamepad API</td>
+              <td>0-based order your browser detected USB controllers. Used <strong>only</strong> for live button testing inside this browser — never alters XML.</td>
+            </tr>
+            <tr>
+              <td><strong>Device 0, 1, 2</strong></td>
+              <td>SC Console (<code>~</code>)</td>
+              <td>0-based output of <code>i_DumpDeviceInformation</code>. Add +1 to get your XML <code>jsX</code> slot (Device 0 = <code>js1</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section id="pp-resortdevices">
+        <h2>2. Fixing Swapped Sticks &amp; How <code>pp_resortdevices</code> Works</h2>
+        <p>
+          <code>pp_resortdevices</code> is Star Citizen&apos;s built-in <strong>two-slot swap command</strong>. Its syntax is:
+        </p>
+        <p><code>pp_resortdevices &lt;device_type&gt; &lt;slot_A&gt; &lt;slot_B&gt;</code></p>
+        <ul>
+          <li><strong><code>joystick</code></strong> targets DirectInput joysticks (<code>jsX</code>).</li>
+          <li><strong><code>1 2</code></strong> are the two 1-based stick slots to swap (<code>js1 &harr; js2</code>). Order doesn&apos;t matter — <code>1 2</code> and <code>2 1</code> do the same thing.</li>
+          <li><strong>What it changes:</strong> It does not change Windows USB order. Instead, it rewrites your active in-game profile (<code>USER\Client\0\Profiles\default\actionmaps.xml</code>) so every <code>js1_</code> binding and <code>&lt;options instance="1"&gt;</code> block swaps with <code>js2_</code>.</li>
+          <li><strong>3- or 4-device rigs:</strong> Each command swaps two slots at a time, so chain swaps as needed (e.g. <code>pp_resortdevices joystick 1 3</code> followed by <code>pp_resortdevices joystick 2 3</code>). Run <code>i_DumpDeviceInformation</code> in the <code>~</code> console first to check live order (remembering its 0-based numbering).</li>
+        </ul>
+
+        <div class="callout callout-amber">
+          <strong style="color: #ffb700;">Important Gotchas:</strong>
+          <ul style="margin: 0.4rem 0 0;">
+            <li><strong>Live State vs. Exported Files:</strong> <code>pp_resortdevices</code> updates <code>Profiles\default\actionmaps.xml</code> in-place. It does <strong>not</strong> rewrite your exported snapshots in <code>Controls\Mappings\layout_*_exported.xml</code>.</li>
+            <li><strong>The 4-Device Limit:</strong> <code>pp_resortdevices</code> only supports <code>js1</code>–<code>js4</code>. With 5+ devices (dual sticks + throttle + pedals + button box), drag-and-drop cards in <strong>Device Rack</strong> and export a clean XML instead.</li>
+            <li><strong>Load Control Profile Duplicate-Slot Trap:</strong> Assigning two profile <code>JoyStick</code> rows to the <strong>same</strong> target slot (e.g. <code>1:</code> and <code>1:</code>) merges both sets of bindings onto <code>js1</code> while leaving prior <code>js2</code> bindings untouched, creating phantom conflicts.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section id="scbind-tools">
+        <h2>3. Which <code>scbind</code> Tool Should I Use?</h2>
+        <div class="grid-2">
+          <div class="sub-card">
+            <strong style="color: #00f0ff;">Hardware Device Rack</strong>
+            <p style="margin: 0.35rem 0 0;">Swap <code>jsX</code> slots for export (5+ devices supported), check Load Screen Row mappings, detect orphan <code>jsX_</code> bindings without <code>&lt;options&gt;</code>, and pair live browser gamepads.</p>
+          </div>
+          <div class="sub-card">
+            <strong style="color: #00ff88;">Device Inspector &amp; Live HUD</strong>
+            <p style="margin: 0.35rem 0 0;">Press any physical button, tilt a POV hat, or click the 32-button matrix to see the exact Star Citizen XML code (e.g. <code>js1_hat1_up</code>) and every mapped action.</p>
+          </div>
+          <div class="sub-card">
+            <strong style="color: #ffb700;">Hardware Studio (Add / Configure Device)</strong>
+            <p style="margin: 0.35rem 0 0;">Create or update a single controller&apos;s XML <code>&lt;options&gt;</code> block (Product name, GUID, axis inversions) — useful when fixing an orphan stick or adding new hardware.</p>
+          </div>
+          <div class="sub-card">
+            <strong style="color: #ffffff;">Starter Presets (Sample Profiles)</strong>
+            <p style="margin: 0.35rem 0 0;">Load a complete sample XML profile (Dual VKB OTA, Dual VKB HOSAS, or Thrustmaster T.16000M HOTAS) to explore the app or start fresh.</p>
+          </div>
+        </div>
+
+        <div class="callout callout-green">
+          <strong style="color: #00ff88;">Quick Import &amp; In-Game Loading Workflow:</strong>
+          <ol style="margin: 0.4rem 0 0;">
+            <li>Keep a backup copy of your original XML files from <code>StarCitizen\LIVE\USER\Client\0\Controls\Mappings\</code>.</li>
+            <li>Click <strong>Import XML</strong> in the workspace, perform device swaps or conflict cleanup, and click <strong>Export XML</strong>.</li>
+            <li>Place the exported <code>layout_*_exported.xml</code> back into <code>Controls\Mappings\</code>.</li>
+            <li>Open the Star Citizen console (<code>~</code>) and run <code>pp_rebindkeys layout_yourprofile_exported</code>, or load it from <em>Options &rarr; Keybindings &rarr; Advanced Controls Customization &rarr; Control Profiles</em>.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- SECTION 4 -->
+      <section id="conflicts-faq">
+        <h2>4. Conflict Severity Tiers, Master Modes &amp; XML FAQ</h2>
+        <h3>4-Tier Conflict Classification</h3>
+        <ul>
+          <li><strong style="color: #00ff88;">Severity 0 (Clear / Safe Overlap):</strong> Shared inputs in mutually exclusive game domains (flight vs. on-foot FPS vs. EVA vs. turret), isolated Operator Modes (Weapons, Missiles, Mining, Salvage, Scanning), or Master Modes (<code>SCM</code> weapons vs. <code>NAV</code> quantum spool).</li>
+          <li><strong style="color: #ffb700;">Severity 1 (Latency Warning):</strong> Pairing <code>double_tap</code> or <code>multiTap="2"</code> with single <code>press</code> introduces a ~250ms input buffer delay on the single-tap command.</li>
+          <li><strong style="color: #ff2a4b;">Severity 2 (Fatal Collision):</strong> Direct concurrent execution inside overlapping contexts, or destructive actions (<code>v_eject</code>, <code>v_self_destruct</code>, <code>v_jettison_cargo</code>) sharing a button with a single tap.</li>
+          <li><strong style="color: #c084fc;">Severity 3 (Redundant / Obsolete):</strong> Subsumed pairs (<code>v_flightready</code> + <code>v_power_set_on</code>) or deprecated pre-3.23 legacy commands that can be removed in one click.</li>
+        </ul>
+
+        <h3>Lossless XML Guarantees</h3>
+        <ul>
+          <li><strong><code>&lt;rebind&gt;</code> vs. <code>&lt;addbind&gt;</code>:</strong> Primary overrides (<code>rebind</code>) and concurrent secondary bindings (<code>addbind</code>) are preserved separately without collapsing.</li>
+          <li><strong>Explicit Unbinds:</strong> Clearing an action emits <code>&lt;rebind input=""/&gt;</code> rather than omitting the tag, preventing Star Citizen from reverting to <code>defaultProfile.xml</code>.</li>
+          <li><strong>Hardware Fidelity:</strong> Axis inversions (<code>invert="1"</code>), deadzones, sensitivities, chorded modifiers (<code>lalt+js1_button5</code>), and <code>ProductGUID</code> values round-trip cleanly.</li>
+        </ul>
+      </section>
+
+      <div class="footer">
+        <span><a href="/">Back to Workspace</a> &bull; <a href="/privacy.html">Privacy &amp; Terms</a></span>
+        <span><a href="https://github.com/thenom/sc-controller-mapper" target="_blank" rel="noopener noreferrer">GitHub (AGPL-3.0)</a></span>
+      </div>
+    </main>
+  </body>
+</html>

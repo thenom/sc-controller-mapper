@@ -22,6 +22,7 @@ import { BindingTable } from './components/BindingTable';
 import { BindingEditorModal } from './components/BindingEditorModal';
 import { HardwareInspector } from './components/HardwareInspector';
 import { HardwareGeneratorModal } from './components/HardwareGeneratorModal';
+import { GuideOverlayModal, type GuideSectionId } from './components/GuideOverlayModal';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
@@ -56,6 +57,8 @@ import {
   ExternalLink,
   ArrowRightLeft,
   Eye,
+  BookOpen,
+  Compass,
   X
 } from 'lucide-react';
 
@@ -151,12 +154,16 @@ export const App: React.FC = () => {
   const [gameBranch, setGameBranch] = useState<string>(GAME_METADATA.gameBranch);
   const [gameBuildDate, setGameBuildDate] = useState<string>(GAME_METADATA.gameBuildDate);
   const suiteVersion = '1.0.0';
+  const appLastUpdated = typeof __APP_LAST_UPDATED__ !== 'undefined'
+    ? __APP_LAST_UPDATED__
+    : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit', timeZone: 'UTC' });
   const [isVersionInfoOpen, setIsVersionInfoOpen] = useState(false);
 
   // Hardware Generator / Submission Studio Modal State
   const [isHardwareStudioOpen, setIsHardwareStudioOpen] = useState(false);
   const [isContributorToolsOpen, setIsContributorToolsOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
+  const [guideSection, setGuideSection] = useState<GuideSectionId | null>(null);
   const [isDisclaimerDismissed, setIsDisclaimerDismissed] = useState(false);
 
   // Modal State for Interactive Binding Editor
@@ -544,22 +551,20 @@ export const App: React.FC = () => {
       )}
 
       {/* Cockpit HUD Header */}
-      <header className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 pb-6 border-b border-[#2d415f] mb-6">
-        <div>
-          <div className="flex items-center gap-3 mb-1.5">
-            <div className="p-2.5 rounded bg-[rgba(0,240,255,0.1)] border border-[#00f0ff]/40 text-[#00f0ff]">
+      <header className="flex flex-col gap-4 pb-5 border-b border-[#2d415f] mb-6">
+        {/* Top Row: Full-Width Brand & Metadata + Standalone Fuel Server Badge */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="p-2.5 rounded bg-[rgba(0,240,255,0.1)] border border-[#00f0ff]/40 text-[#00f0ff] shrink-0">
               <Cpu className="w-7 h-7 animate-pulse" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-2xl font-black tracking-wider text-white">
                   STAR CITIZEN KEYBINDING ARCHITECT
                 </h1>
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#1e293b] text-[#94a3b8] border border-[#334155]">
-                  Suite v{suiteVersion}
-                </span>
               </div>
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <button
                   onClick={() => setIsVersionInfoOpen(true)}
                   className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[rgba(0,240,255,0.08)] border border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[rgba(0,240,255,0.18)] transition-colors text-[11px] font-mono cursor-pointer"
@@ -569,7 +574,19 @@ export const App: React.FC = () => {
                   <span>Target Game: <strong>Star Citizen Alpha {gameBranch.replace(/^sc-alpha-|^alpha-\s*|^sc-/i, '')}</strong> (Build {gameVersion})</span>
                   <Info className="w-3 h-3 text-[#94a3b8]" />
                 </button>
-                <span className="text-[11px] text-[#64748b] font-mono">• Build: {gameBuildDate}</span>
+                <span
+                  className="text-[11px] text-[#94a3b8] font-mono"
+                  title="Date of the Star Citizen game engine build (Data.p4k) this action catalog was extracted from"
+                >
+                  • Game Build: <span className="text-[#cbd5e1]">{gameBuildDate}</span>
+                </span>
+                <span
+                  data-testid="site-updated-badge"
+                  className="text-[11px] text-[#94a3b8] font-mono"
+                  title="Last deploy/update date for scbind.com features, UI, and game data"
+                >
+                  • Site Updated: <span className="text-[#cbd5e1]">{appLastUpdated}</span>
+                </span>
                 <span className="text-[11px] text-[#64748b] font-mono">•</span>
                 <button
                   type="button"
@@ -592,51 +609,69 @@ export const App: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Standalone Fuel Server CTA */}
+          <div className="shrink-0 self-start sm:self-center">
+            <SupporterFuelBadge />
+          </div>
         </div>
 
-        {/* Global Action Toolbar */}
-        <div className="flex items-center flex-wrap gap-2.5">
-          <SupporterFuelBadge />
+        {/* Full-Width Global Action Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#2d415f]/40 w-full">
+          <div className="flex items-center flex-wrap gap-2.5">
+            <button
+              onClick={() => setIsHardwareStudioOpen(true)}
+              className="btn-sci-fi text-[#ffb700] border-[#ffb700] hover:bg-[rgba(255,183,0,0.12)] shadow-[0_0_12px_rgba(255,183,0,0.25)]"
+              title="Open Hardware Studio: add or edit a single device's XML <options> block (name, GUID, axis inversions) or generate a starter XML"
+            >
+              <Gamepad2 className="w-4 h-4" />
+              Hardware Studio
+            </button>
 
-          <button
-            onClick={() => setIsHardwareStudioOpen(true)}
-            className="btn-sci-fi text-[#ffb700] border-[#ffb700] hover:bg-[rgba(255,183,0,0.12)] shadow-[0_0_12px_rgba(255,183,0,0.25)]"
-            title="Open Hardware Studio: add or edit a single device's XML <options> block (name, GUID, axis inversions) or generate a starter XML"
-          >
-            <Gamepad2 className="w-4 h-4" />
-            Hardware Studio
-          </button>
+            <label className="btn-sci-fi cursor-pointer" title="Import an actionmaps.xml or custom profile">
+              <Upload className="w-4 h-4" />
+              Import XML
+              <input type="file" accept=".xml,.json" onChange={handleFileUpload} className="hidden" />
+            </label>
 
-          <label className="btn-sci-fi cursor-pointer" title="Import an actionmaps.xml or custom profile">
-            <Upload className="w-4 h-4" />
-            Import XML
-            <input type="file" accept=".xml,.json" onChange={handleFileUpload} className="hidden" />
-          </label>
+            <button onClick={handleExportXML} className="btn-sci-fi" disabled={!doc} title="Export clean XML with device swaps applied">
+              <Download className="w-4 h-4" />
+              Export XML
+            </button>
+          </div>
 
-          <button onClick={handleExportXML} className="btn-sci-fi" disabled={!doc} title="Export clean XML with device swaps applied">
-            <Download className="w-4 h-4" />
-            Export XML
-          </button>
+          <div className="flex items-center flex-wrap gap-2.5">
+            <button
+              type="button"
+              data-testid="header-guides-button"
+              onClick={() => setGuideSection('architecture')}
+              className="btn-sci-fi text-[#cbd5e1] border-[#2d415f] hover:text-[#00f0ff] hover:border-[#00f0ff]"
+              title="Open Setup Guides, Domain Architecture Diagram & FAQ overlay"
+            >
+              <BookOpen className="w-4 h-4 text-[#00f0ff]" />
+              Guides &amp; FAQ
+            </button>
 
-          <button
-            onClick={() => setIsContributorToolsOpen(true)}
-            className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#00e5ff] hover:border-[#00e5ff]"
-            title="Developer & Contributor Hub: sc-daemon extraction, local sync, and game patch PR tools"
-          >
-            <Terminal className="w-4 h-4" />
-            Contributor Tools
-          </button>
+            <button
+              onClick={() => setIsContributorToolsOpen(true)}
+              className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#00e5ff] hover:border-[#00e5ff]"
+              title="Developer & Contributor Hub: sc-daemon extraction, local sync, and game patch PR tools"
+            >
+              <Terminal className="w-4 h-4" />
+              Contributor Tools
+            </button>
 
-          <a
-            href="https://github.com/thenom/sc-controller-mapper/issues"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#ff4455] hover:border-[#ff4455] flex items-center gap-1.5"
-            title="Report an issue or bug on GitHub"
-          >
-            <Bug className="w-4 h-4 text-[#ff4455]" />
-            Report Issue
-          </a>
+            <a
+              href="https://github.com/thenom/sc-controller-mapper/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#ff4455] hover:border-[#ff4455] flex items-center gap-1.5"
+              title="Report an issue or bug on GitHub"
+            >
+              <Bug className="w-4 h-4 text-[#ff4455]" />
+              Report Issue
+            </a>
+          </div>
         </div>
       </header>
 
@@ -820,6 +855,7 @@ export const App: React.FC = () => {
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
+              onOpenGuide={setGuideSection}
             />
           )}
 
@@ -838,6 +874,7 @@ export const App: React.FC = () => {
             devices={joystickDevices}
             hardwareMapping={hardwareMapping}
             previewRemapped={effectivePreviewRemapped}
+            onOpenGuide={setGuideSection}
           />
         </div>
       )}
@@ -861,6 +898,7 @@ export const App: React.FC = () => {
             onClearPairing={handleClearPairing}
             hardwareMapping={hardwareMapping}
             previewRemapped={effectivePreviewRemapped}
+            onOpenGuide={setGuideSection}
             onSelectAction={(actionName) => {
               setSearchQuery(actionName);
               setActiveTab('matrix');
@@ -885,6 +923,7 @@ export const App: React.FC = () => {
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
+              onOpenGuide={setGuideSection}
             />
           )}
         </div>
@@ -905,6 +944,7 @@ export const App: React.FC = () => {
             devices={joystickDevices}
             hardwareMapping={hardwareMapping}
             previewRemapped={effectivePreviewRemapped}
+            onOpenGuide={setGuideSection}
           />
         </div>
       )}
@@ -914,44 +954,89 @@ export const App: React.FC = () => {
         <ReferralCodeCard />
       </section>
 
-      {/* Crawlable Technical Reference Guide & FAQ (Visible by default for users & crawlers, collapsible) */}
-      <section className="mt-8" aria-label="Star Citizen Keybinding Architecture Guide and FAQ">
-        <details open className="glass-panel px-4 py-3 text-xs text-[#94a3b8] border border-[#2d415f]/60 rounded-lg">
-          <summary className="cursor-pointer font-mono font-semibold text-[#cbd5e1] hover:text-[#00f0ff] transition-colors flex items-center justify-between">
-            <span>STAR CITIZEN XML KEYBINDING ARCHITECTURE GUIDE, HOSAS/HOTAS SETUP &amp; FAQ</span>
-            <span className="text-[10px] text-[#64748b] font-mono">Click to Toggle Reference</span>
-          </summary>
-          <div className="mt-3 pt-3 border-t border-[#2d415f]/50 grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px] leading-relaxed text-[#cbd5e1]">
-            <div className="space-y-2">
-              <h2 className="text-xs font-bold text-[#00f0ff] uppercase tracking-wider">
-                1. Solving the 4-Device pp_resortdevices Limitation
+      {/* Compact Setup Guides & Domain Architecture Hub Strip (opens in-app overlay or standalone /guides.html) */}
+      <section
+        data-testid="guides-hub-strip"
+        className="mt-8"
+        aria-label="Star Citizen Keybinding Setup Guides and Architecture Reference"
+      >
+        <div className="glass-panel p-4 border border-[#2d415f]/70 rounded-lg space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-[#00f0ff] shrink-0" />
+              <h2 className="text-xs font-bold text-[#e2e8f0] tracking-wider uppercase">
+                Setup Guides, Stick ID Domain Map &amp; FAQ
               </h2>
-              <p>
-                Star Citizen uses a CryEngine-derived input subsystem where connected DirectInput controllers are assigned sequential 1-based prefixes (<code className="text-[#00f0ff]">js1_</code>, <code className="text-[#00f0ff]">js2_</code>, <code className="text-[#00f0ff]">js3_</code>, <code className="text-[#00f0ff]">js4_</code>). When Windows re-enumerates USB devices after a reboot, hub reconnect, or firmware update, your right and left flight sticks, rudder pedals, or button boxes often swap instance numbers. Because the in-game console command <code className="text-[#00f0ff]">pp_resortdevices joystick 1 2</code> only supports up to 4 devices, pilots with 5+ controllers cannot fix swapped bindings in-game. Keybinding Architect solves this by rewriting every <code className="text-[#00f0ff]">jsX_</code> input prefix and <code className="text-[#00f0ff]">&lt;options type=&quot;joystick&quot; instance=&quot;X&quot;&gt;</code> block directly in your exported XML.
-              </p>
-              <h2 className="text-xs font-bold text-[#00f0ff] uppercase tracking-wider pt-1">
-                2. Lossless &lt;rebind&gt;, &lt;addbind&gt; &amp; Explicit Unbind Preservation
-              </h2>
-              <p>
-                Unlike basic text-replacement scripts, our XML parser preserves custom axis inversions (<code className="text-[#00f0ff]">invert=&quot;1&quot;</code>), deadzones, sensitivity curves, and DirectInput <code className="text-[#00f0ff]">ProductGUID</code> identifiers. It maintains both primary <code className="text-[#00f0ff]">&lt;rebind&gt;</code> overrides and concurrent <code className="text-[#00f0ff]">&lt;addbind&gt;</code> inputs, and automatically emits explicit empty <code className="text-[#00f0ff]">&lt;rebind input=&quot;&quot;/&gt;</code> tags when an action is cleared so Star Citizen does not fall back to <code className="text-[#00f0ff]">defaultProfile.xml</code> bindings.
-              </p>
             </div>
-            <div className="space-y-2">
-              <h2 className="text-xs font-bold text-[#00f0ff] uppercase tracking-wider">
-                3. Master Modes (SCM / NAV) &amp; Temporal Conflict Diagnostics
-              </h2>
-              <p>
-                Sharing a physical joystick button across multiple actions is essential in a 6-DOF space sim, provided those actions belong to mutually exclusive operational contexts. Our Conflict Diagnostics Engine evaluates over 50 Star Citizen action maps across on-foot FPS, ground vehicle, turret, EVA, and cockpit Operator Modes (Weapons, Missiles, Mining, Salvage, Scanning), as well as temporal modifiers (<code className="text-[#00f0ff]">press</code>, <code className="text-[#00f0ff]">hold</code>, <code className="text-[#00f0ff]">double_tap</code>, <code className="text-[#00f0ff]">multiTap=&quot;2&quot;</code>) to distinguish safe context sharing from fatal collisions or accidental <code className="text-[#00f0ff]">v_eject</code> / <code className="text-[#00f0ff]">v_self_destruct</code> triggers.
-              </p>
-              <h2 className="text-xs font-bold text-[#00f0ff] uppercase tracking-wider pt-1">
-                4. Quick Import &amp; In-Game Console Loading Workflow
-              </h2>
-              <p>
-                Place your exported <code className="text-[#00f0ff]">layout_*_exported.xml</code> file into <code className="text-[#00f0ff]">StarCitizen\LIVE\USER\Client\0\Controls\Mappings\</code>. Open the in-game console (<code className="text-[#00f0ff]">~</code>) and run <code className="text-[#00f0ff]">pp_rebindkeys layout_yourprofile_exported</code>, or load it from <em>Options &rarr; Keybindings &rarr; Advanced Controls Customization &rarr; Control Profiles</em>.
-              </p>
-            </div>
+            <a
+              href="/guides.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-mono text-[#00f0ff] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Open Standalone Guide Page (/guides.html)</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
           </div>
-        </details>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-left text-xs">
+            <button
+              type="button"
+              onClick={() => setGuideSection('architecture')}
+              className="p-3 rounded bg-[#090d15] border border-[#2d415f] hover:border-[#00f0ff] transition-all text-left space-y-1 cursor-pointer"
+            >
+              <div className="font-semibold text-white flex items-center gap-1.5 text-[11px]">
+                <Layers className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" />
+                <span>Domain Map &amp; Stick IDs</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] leading-snug">
+                Visual layer diagram: USB Hardware → DirectInput vs. Browser Slots → Star Citizen XML.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGuideSection('swapped-sticks')}
+              className="p-3 rounded bg-[#090d15] border border-[#2d415f] hover:border-[#ffb700] transition-all text-left space-y-1 cursor-pointer"
+            >
+              <div className="font-semibold text-white flex items-center gap-1.5 text-[11px]">
+                <Terminal className="w-3.5 h-3.5 text-[#ffb700] shrink-0" />
+                <span>pp_resortdevices &amp; Swaps</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] leading-snug">
+                How <code className="text-[#00f0ff]">joystick 1 2</code> works, <code className="text-[#00f0ff]">i_DumpDeviceInformation</code>, and the 4-device limit.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGuideSection('tools')}
+              className="p-3 rounded bg-[#090d15] border border-[#2d415f] hover:border-[#00ff88] transition-all text-left space-y-1 cursor-pointer"
+            >
+              <div className="font-semibold text-white flex items-center gap-1.5 text-[11px]">
+                <Compass className="w-3.5 h-3.5 text-[#00ff88] shrink-0" />
+                <span>Which scbind Tool?</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] leading-snug">
+                Compare Rack remapping, Live HUD testing, Hardware Studio &amp; Starter Profiles.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGuideSection('conflicts')}
+              className="p-3 rounded bg-[#090d15] border border-[#2d415f] hover:border-[#c084fc] transition-all text-left space-y-1 cursor-pointer"
+            >
+              <div className="font-semibold text-white flex items-center gap-1.5 text-[11px]">
+                <ShieldAlert className="w-3.5 h-3.5 text-[#c084fc] shrink-0" />
+                <span>Conflicts &amp; XML FAQ</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] leading-snug">
+                Master Modes SCM/NAV, 4-tier severity rules, <code className="text-[#00f0ff]">rebind</code>/<code className="text-[#00f0ff]">addbind</code> &amp; explicit unbinds.
+              </p>
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* Cockpit HUD Footer */}
@@ -959,13 +1044,25 @@ export const App: React.FC = () => {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-semibold text-[#8492a6]">Star Citizen Keybinding Architect</span>
           <span>•</span>
-          <span className="font-mono">Suite v{suiteVersion}</span>
+          <span className="font-mono">Updated {appLastUpdated}</span>
           <span>•</span>
           <span>Target SC {gameBranch.replace('sc-alpha-', '')}</span>
           <span>•</span>
           <span>Open Source (AGPL-3.0)</span>
         </div>
         <div className="flex items-center gap-4 flex-wrap">
+          <a
+            href="/guides.html"
+            onClick={(e) => {
+              e.preventDefault();
+              setGuideSection('architecture');
+            }}
+            data-testid="footer-guides-link"
+            className="text-[#94a3b8] hover:text-[#00e5ff] transition-colors"
+            title="Open Setup Guides, Domain Architecture Diagram & FAQ"
+          >
+            Guides &amp; FAQ
+          </a>
           <a
             href="/privacy.html"
             onClick={(e) => {
@@ -1080,6 +1177,13 @@ export const App: React.FC = () => {
         />
       )}
 
+      {/* Setup Guides, Domain Architecture Diagram & FAQ Overlay */}
+      <GuideOverlayModal
+        isOpen={guideSection !== null}
+        initialSection={guideSection || 'architecture'}
+        onClose={() => setGuideSection(null)}
+      />
+
       {/* Hardware Studio & Submission Generator Modal */}
       <HardwareGeneratorModal
         isOpen={isHardwareStudioOpen}
@@ -1121,8 +1225,8 @@ export const App: React.FC = () => {
                   <span className="text-[#94a3b8]">{gameBuildDate}</span>
                 </div>
                 <div className="flex justify-between items-center pt-1 border-t border-[#2d415f]/50">
-                  <span className="text-[#94a3b8]">Suite Application:</span>
-                  <strong className="text-[#00ff88]">sc-controller-mapper v{suiteVersion}</strong>
+                  <span className="text-[#94a3b8]">Site Last Updated:</span>
+                  <strong className="text-[#00ff88]">{appLastUpdated}</strong>
                 </div>
               </div>
 
