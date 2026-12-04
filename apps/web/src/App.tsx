@@ -548,13 +548,14 @@ export const App: React.FC = () => {
       )}
 
       {/* Cockpit HUD Header */}
-      <header className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 pb-6 border-b border-[#2d415f] mb-6">
-        <div>
-          <div className="flex items-center gap-3 mb-1.5">
-            <div className="p-2.5 rounded bg-[rgba(0,240,255,0.1)] border border-[#00f0ff]/40 text-[#00f0ff]">
+      <header className="flex flex-col gap-4 pb-5 border-b border-[#2d415f] mb-6">
+        {/* Top Row: Full-Width Brand & Metadata + Standalone Fuel Server Badge */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="p-2.5 rounded bg-[rgba(0,240,255,0.1)] border border-[#00f0ff]/40 text-[#00f0ff] shrink-0">
               <Cpu className="w-7 h-7 animate-pulse" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-2xl font-black tracking-wider text-white">
                   STAR CITIZEN KEYBINDING ARCHITECT
@@ -563,7 +564,7 @@ export const App: React.FC = () => {
                   Suite v{suiteVersion}
                 </span>
               </div>
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <button
                   onClick={() => setIsVersionInfoOpen(true)}
                   className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[rgba(0,240,255,0.08)] border border-[#00f0ff]/30 text-[#00f0ff] hover:bg-[rgba(0,240,255,0.18)] transition-colors text-[11px] font-mono cursor-pointer"
@@ -596,62 +597,69 @@ export const App: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {/* Standalone Fuel Server CTA */}
+          <div className="shrink-0 self-start sm:self-center">
+            <SupporterFuelBadge />
+          </div>
         </div>
 
-        {/* Global Action Toolbar */}
-        <div className="flex items-center flex-wrap gap-2.5">
-          <SupporterFuelBadge />
+        {/* Full-Width Global Action Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#2d415f]/40 w-full">
+          <div className="flex items-center flex-wrap gap-2.5">
+            <button
+              onClick={() => setIsHardwareStudioOpen(true)}
+              className="btn-sci-fi text-[#ffb700] border-[#ffb700] hover:bg-[rgba(255,183,0,0.12)] shadow-[0_0_12px_rgba(255,183,0,0.25)]"
+              title="Open Hardware Studio: add or edit a single device's XML <options> block (name, GUID, axis inversions) or generate a starter XML"
+            >
+              <Gamepad2 className="w-4 h-4" />
+              Hardware Studio
+            </button>
 
-          <button
-            onClick={() => setIsHardwareStudioOpen(true)}
-            className="btn-sci-fi text-[#ffb700] border-[#ffb700] hover:bg-[rgba(255,183,0,0.12)] shadow-[0_0_12px_rgba(255,183,0,0.25)]"
-            title="Open Hardware Studio: add or edit a single device's XML <options> block (name, GUID, axis inversions) or generate a starter XML"
-          >
-            <Gamepad2 className="w-4 h-4" />
-            Hardware Studio
-          </button>
+            <label className="btn-sci-fi cursor-pointer" title="Import an actionmaps.xml or custom profile">
+              <Upload className="w-4 h-4" />
+              Import XML
+              <input type="file" accept=".xml,.json" onChange={handleFileUpload} className="hidden" />
+            </label>
 
-          <label className="btn-sci-fi cursor-pointer" title="Import an actionmaps.xml or custom profile">
-            <Upload className="w-4 h-4" />
-            Import XML
-            <input type="file" accept=".xml,.json" onChange={handleFileUpload} className="hidden" />
-          </label>
+            <button onClick={handleExportXML} className="btn-sci-fi" disabled={!doc} title="Export clean XML with device swaps applied">
+              <Download className="w-4 h-4" />
+              Export XML
+            </button>
+          </div>
 
-          <button onClick={handleExportXML} className="btn-sci-fi" disabled={!doc} title="Export clean XML with device swaps applied">
-            <Download className="w-4 h-4" />
-            Export XML
-          </button>
+          <div className="flex items-center flex-wrap gap-2.5">
+            <button
+              type="button"
+              data-testid="header-guides-button"
+              onClick={() => setGuideSection('architecture')}
+              className="btn-sci-fi text-[#cbd5e1] border-[#2d415f] hover:text-[#00f0ff] hover:border-[#00f0ff]"
+              title="Open Setup Guides, Domain Architecture Diagram & FAQ overlay"
+            >
+              <BookOpen className="w-4 h-4 text-[#00f0ff]" />
+              Guides &amp; FAQ
+            </button>
 
-          <button
-            type="button"
-            data-testid="header-guides-button"
-            onClick={() => setGuideSection('architecture')}
-            className="btn-sci-fi text-[#cbd5e1] border-[#2d415f] hover:text-[#00f0ff] hover:border-[#00f0ff]"
-            title="Open Setup Guides, Domain Architecture Diagram & FAQ overlay"
-          >
-            <BookOpen className="w-4 h-4 text-[#00f0ff]" />
-            Guides &amp; FAQ
-          </button>
+            <button
+              onClick={() => setIsContributorToolsOpen(true)}
+              className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#00e5ff] hover:border-[#00e5ff]"
+              title="Developer & Contributor Hub: sc-daemon extraction, local sync, and game patch PR tools"
+            >
+              <Terminal className="w-4 h-4" />
+              Contributor Tools
+            </button>
 
-          <button
-            onClick={() => setIsContributorToolsOpen(true)}
-            className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#00e5ff] hover:border-[#00e5ff]"
-            title="Developer & Contributor Hub: sc-daemon extraction, local sync, and game patch PR tools"
-          >
-            <Terminal className="w-4 h-4" />
-            Contributor Tools
-          </button>
-
-          <a
-            href="https://github.com/thenom/sc-controller-mapper/issues"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#ff4455] hover:border-[#ff4455] flex items-center gap-1.5"
-            title="Report an issue or bug on GitHub"
-          >
-            <Bug className="w-4 h-4 text-[#ff4455]" />
-            Report Issue
-          </a>
+            <a
+              href="https://github.com/thenom/sc-controller-mapper/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-sci-fi text-[#8492a6] border-[#2d415f] hover:text-[#ff4455] hover:border-[#ff4455] flex items-center gap-1.5"
+              title="Report an issue or bug on GitHub"
+            >
+              <Bug className="w-4 h-4 text-[#ff4455]" />
+              Report Issue
+            </a>
+          </div>
         </div>
       </header>
 
