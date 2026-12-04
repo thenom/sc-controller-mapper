@@ -36,6 +36,7 @@ import {
   getDeviceContextForInput,
   type ResolvedJoystickDevice
 } from '../utils/devicePairing';
+import type { GuideSectionId } from './GuideOverlayModal';
 
 interface BindingTableProps {
   doc: ActionMapsDocument | null;
@@ -49,6 +50,7 @@ interface BindingTableProps {
   devices?: ResolvedJoystickDevice[];
   hardwareMapping?: Map<number, number>;
   previewRemapped?: boolean;
+  onOpenGuide?: (section: GuideSectionId) => void;
 }
 
 const ITEMS_PER_PAGE = 50;
@@ -64,7 +66,8 @@ export const BindingTable: React.FC<BindingTableProps> = ({
   onEditAction,
   devices,
   hardwareMapping,
-  previewRemapped = false
+  previewRemapped = false,
+  onOpenGuide
 }) => {
   const [selectedMap, setSelectedMap] = useState<string>('all');
   const [selectedDevice, setSelectedDevice] = useState<string>('all');
@@ -867,7 +870,19 @@ export const BindingTable: React.FC<BindingTableProps> = ({
               </ul>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex items-center justify-between gap-2">
+              {onOpenGuide ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsHelpOpen(false);
+                    onOpenGuide('tools');
+                  }}
+                  className="text-xs font-mono text-[#00f0ff] hover:underline"
+                >
+                  Open Full Setup Guides &amp; FAQ →
+                </button>
+              ) : <span />}
               <button
                 onClick={() => setIsHelpOpen(false)}
                 className="px-4 py-1.5 rounded bg-[#1e293b] hover:bg-[#334155] text-white text-xs font-semibold"

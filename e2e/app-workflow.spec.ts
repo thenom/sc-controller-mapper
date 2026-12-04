@@ -282,6 +282,31 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     await expect(page.getByText(/HARDWARE STUDIO • DEVICE CONFIGURATION GENERATOR/i)).not.toBeVisible();
   });
 
+  test('opens Guides & FAQ overlay with visual Domain Architecture Diagram and serves standalone /guides.html', async ({ page }) => {
+    // 1. Open Guides & FAQ overlay from top toolbar
+    const guidesBtn = page.getByTestId('header-guides-button');
+    await expect(guidesBtn).toBeVisible();
+    await guidesBtn.click();
+
+    const overlay = page.getByTestId('guide-overlay-modal');
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByTestId('domain-architecture-diagram')).toBeVisible();
+    await expect(overlay.getByText(/Layer 1 • Physical Desk Hardware/i)).toBeVisible();
+
+    // 2. Switch to pp_resortdevices tab
+    await overlay.getByTestId('guide-tab-swapped-sticks').click();
+    await expect(overlay.getByText(/pp_resortdevices joystick 1 2/i).first()).toBeVisible();
+
+    // 3. Close overlay
+    await overlay.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(overlay).not.toBeVisible();
+
+    // 4. Verify standalone /guides.html page loads cleanly
+    await page.goto('/guides.html');
+    await expect(page.getByRole('heading', { name: /Star Citizen Controller Setup Guides/i })).toBeVisible();
+    await expect(page.getByText(/Layer 2 • Enumeration Layer/i)).toBeVisible();
+  });
+
   test('triggers lossless XML export download', async ({ page }) => {
     const downloadPromise = page.waitForEvent('download');
     const exportButton = page.getByRole('button', { name: /Export XML/i });

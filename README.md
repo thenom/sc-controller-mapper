@@ -105,6 +105,7 @@ The web suite includes a built-in Star Citizen referral code hub:
 ## Documentation & Resources
 
 - **[docs/ARCHITECTURE_BLUEPRINT.md](docs/ARCHITECTURE_BLUEPRINT.md)**: Full 40KB technical specification, CryEngine cipher routines, and conflict decision formulas.
+- **Interactive Setup Guides & Domain Diagram**: Available directly in-app via **Guides & FAQ** and as a standalone page at **[https://scbind.com/guides.html](https://scbind.com/guides.html)** (`apps/web/public/guides.html`).
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: Contributor onboarding, game patch extraction workflow (`sc-daemon`), PR guidelines, and code standards.
 - **[infra/tofu/](infra/tofu/)**: Maintainer OpenTofu configuration for production deployment to Cloudflare Pages on `scbind.com`.
 - **[daemon/README.md](daemon/README.md)**: Native Go extraction daemon CLI documentation, Zip64 streaming, and HTTP service reference.

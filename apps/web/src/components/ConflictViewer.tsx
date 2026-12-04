@@ -21,6 +21,7 @@ import {
   getDeviceContextForInput,
   type ResolvedJoystickDevice
 } from '../utils/devicePairing';
+import type { GuideSectionId } from './GuideOverlayModal';
 
 interface ConflictViewerProps {
   report: ConflictReport | null;
@@ -31,6 +32,7 @@ interface ConflictViewerProps {
   devices?: ResolvedJoystickDevice[];
   hardwareMapping?: Map<number, number>;
   previewRemapped?: boolean;
+  onOpenGuide?: (section: GuideSectionId) => void;
 }
 
 export const ConflictViewer: React.FC<ConflictViewerProps> = ({
@@ -41,7 +43,8 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
   onAutoFix,
   devices = [],
   hardwareMapping,
-  previewRemapped = false
+  previewRemapped = false,
+  onOpenGuide
 }) => {
   const [filterSeverity, setFilterSeverity] = useState<'all' | 'fatal' | 'warning' | 'redundant'>('all');
   const [searchConflict, setSearchConflict] = useState('');
@@ -477,7 +480,19 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex items-center justify-between gap-2">
+              {onOpenGuide ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsHelpOpen(false);
+                    onOpenGuide('conflicts');
+                  }}
+                  className="text-xs font-mono text-[#00f0ff] hover:underline"
+                >
+                  Open Full Conflicts &amp; Master Modes Guide →
+                </button>
+              ) : <span />}
               <button
                 onClick={() => setIsHelpOpen(false)}
                 className="px-4 py-1.5 rounded bg-[#1e293b] hover:bg-[#334155] text-white text-xs font-semibold"

@@ -28,6 +28,7 @@ import {
   type PairingOrigin,
   type ResolvedJoystickDevice
 } from '../utils/devicePairing';
+import type { GuideSectionId } from './GuideOverlayModal';
 
 export interface HardwareInspectorProps {
   doc: ActionMapsDocument | null;
@@ -53,6 +54,7 @@ export interface HardwareInspectorProps {
   hardwareMapping?: Map<number, number>;
   /** Whether to preview remapped export jsX IDs */
   previewRemapped?: boolean;
+  onOpenGuide?: (section: GuideSectionId) => void;
 }
 
 interface DetectedInputState {
@@ -104,7 +106,8 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
   onManualPair,
   onClearPairing,
   hardwareMapping,
-  previewRemapped = false
+  previewRemapped = false,
+  onOpenGuide
 }) => {
   const [internalDeviceIndex, setInternalDeviceIndex] = useState<number>(0);
   const [internalPersistentPressed, setInternalPersistentPressed] = useState<string | null>(null);
@@ -1036,7 +1039,19 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
               </ul>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex items-center justify-between gap-2">
+              {onOpenGuide ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsHelpOpen(false);
+                    onOpenGuide('architecture');
+                  }}
+                  className="text-xs font-mono text-[#00f0ff] hover:underline"
+                >
+                  View Visual Domain Map &amp; Full Guide →
+                </button>
+              ) : <span />}
               <button
                 onClick={() => setIsHelpOpen(false)}
                 className="px-4 py-1.5 rounded bg-[#1e293b] hover:bg-[#334155] text-white text-xs font-semibold"

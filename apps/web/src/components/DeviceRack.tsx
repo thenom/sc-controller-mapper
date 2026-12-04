@@ -20,6 +20,7 @@ import {
   type GamepadPairingSummary,
   type ResolvedJoystickDevice
 } from '../utils/devicePairing';
+import type { GuideSectionId } from './GuideOverlayModal';
 
 type DeviceRackItem = JoystickDeviceOption & Partial<Pick<
   ResolvedJoystickDevice,
@@ -39,6 +40,7 @@ interface DeviceRackProps {
   onManualPair?: (browserIndex: number, xmlInstance: number) => void;
   onClearPairing?: (xmlInstance: number) => void;
   onOpenHardwareStudio?: () => void;
+  onOpenGuide?: (section: GuideSectionId) => void;
 }
 
 export const DeviceRack: React.FC<DeviceRackProps> = ({
@@ -53,7 +55,8 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
   onCancelPairing,
   onManualPair,
   onClearPairing,
-  onOpenHardwareStudio
+  onOpenHardwareStudio,
+  onOpenGuide
 }) => {
   const [draggedInstance, setDraggedInstance] = useState<number | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
@@ -174,6 +177,15 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
         <span>
           <strong className="text-[#00ff88]">Browser Slot #</strong> = USB order for live browser testing only (never rewrites XML)
         </span>
+        {onOpenGuide && (
+          <button
+            type="button"
+            onClick={() => onOpenGuide('architecture')}
+            className="ml-auto text-[11px] font-mono text-[#00f0ff] hover:underline shrink-0"
+          >
+            View Domain Diagram →
+          </button>
+        )}
       </div>
 
       {/* Ambiguous / Identical Dual-Stick Warning Banner */}
@@ -459,7 +471,19 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex items-center justify-between gap-2">
+              {onOpenGuide ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsHelpOpen(false);
+                    onOpenGuide('swapped-sticks');
+                  }}
+                  className="text-xs font-mono text-[#00f0ff] hover:underline"
+                >
+                  Open Domain Diagram &amp; pp_resortdevices Guide →
+                </button>
+              ) : <span />}
               <button
                 onClick={() => setIsHelpOpen(false)}
                 className="px-4 py-1.5 rounded bg-[#1e293b] hover:bg-[#334155] text-white text-xs font-semibold"
