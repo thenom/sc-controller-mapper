@@ -136,10 +136,10 @@ describe('HardwareGeneratorModal Component', () => {
     const btnInput = screen.getByDisplayValue('29');
     fireEvent.change(btnInput, { target: { value: '32' } });
 
-    // Change Logical Instance
-    const instanceSelect = screen.getByDisplayValue('js2 (Joystick #2)');
+    // Change Star Citizen Stick Slot
+    const instanceSelect = screen.getByDisplayValue('js2 (In-Game Joystick 2 / 2:)');
     fireEvent.change(instanceSelect, { target: { value: '3' } });
-    expect(screen.getByDisplayValue('js3 (Joystick #3)')).toBeDefined();
+    expect(screen.getByDisplayValue('js3 (In-Game Joystick 3 / 3:)')).toBeDefined();
 
     // Toggle pitch inversion
     const pitchCheckbox = screen.getByLabelText(/pitch/i);
@@ -179,7 +179,7 @@ describe('HardwareGeneratorModal Component', () => {
     });
 
     expect(screen.getByText(/1 Detected/i)).toBeDefined();
-    expect(screen.getByText(/js1 — VKB Gladiator EVO/i)).toBeDefined();
+    expect(screen.getByText(/Browser Slot #0 — VKB Gladiator EVO/i)).toBeDefined();
 
     // Simulate pressing Button 2
     mockPad.buttons![1] = { pressed: true, value: 1.0 };

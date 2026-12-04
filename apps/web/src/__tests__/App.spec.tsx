@@ -165,7 +165,7 @@ describe('App Main Component', () => {
   it('opens and closes Hardware Studio from Device Rack', () => {
     render(<App />);
 
-    const studioBtn = screen.getByText('Hardware Studio & Presets');
+    const studioBtn = screen.getByText('Add / Configure Device');
     fireEvent.click(studioBtn);
 
     expect(screen.getByText(/HARDWARE STUDIO • DEVICE CONFIGURATION GENERATOR/i)).toBeDefined();

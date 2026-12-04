@@ -7,7 +7,7 @@ This project is a high-performance web-based Keybinding Management Suite designe
 1. **The 4-Device Limitation**: Star Citizen's console command `pp_resortdevices` cannot remap setups with more than 4 connected input devices (common in complex HOTAS/HOSAS/pedal setups). This suite bypasses that limitation by rewriting `jsX_` prefixes at the XML AST level.
 2. **Lossless XML Parsing & Round-Tripping**: Preserves `<options>` blocks (inversions, product GUIDs, deadzones), along with primary `<rebind>` and additive `<addbind>` inputs.
 3. **Intelligent Conflict Detection**: Distinguishes between harmless overlaps in mutually exclusive flight/ground modes and fatal collisions using temporal state machine analysis (`multiTap`, `activationMode`, Master Modes SCM/NAV).
-4. **Hardware Listening**: HTML5 Gamepad API listener to detect physical button/axis presses in real time and jump straight to the relevant binding in the UI.
+4. **Hardware Listening & Browser-to-XML Pairing**: HTML5 Gamepad API listener (`useGamepadListener.ts`, `useBrowserGamepads.ts`, `devicePairing.ts`) that auto-matches distinct peripherals by VID/PID or product name and provides one-click "Identify / Press Button" pairing for identical dual sticks—ensuring physical presses emit the correct XML `jsX_` prefix instead of assuming `gamepad.index + 1 === jsX`.
 5. **Native Go Extraction Daemon (`sc-daemon`)**: Direct Zip64 central directory streamer and CryEngine cipher decryptor to extract default bindings and localization strings directly from Star Citizen's 90GB+ `Data.p4k` archive without high RAM consumption.
 6. **WebMCP Browser AI Agent Integration (`useWebMCP.ts`)**: Exposes 9 structured, JSON-Schema-typed tools on `document.modelContext` / `navigator.modelContext` so browser-embedded AI agents can audit conflicts, search the 50-map catalog, find unused stick buttons, re-index `jsX_` devices, and modify bindings client-side without fragile DOM scraping.
 
@@ -46,9 +46,10 @@ sc-mapping/
 ├── apps/
 │   └── web/                      # React 18 / Vite Web Application
 │       └── src/
-│           ├── components/       # DeviceRack.tsx, ReferralCodeCard.tsx, MonetizationSlot.tsx, etc.
+│           ├── components/       # DeviceRack.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, etc.
 │           ├── data/             # referralCodes.ts (community supporter referral pool)
-│           ├── hooks/            # useGamepadListener.ts (HTML5 Gamepad API), useWebMCP.ts (W3C WebMCP tools)
+│           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
+│           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), gamepadHatDecoder.ts
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
 │   └── app-workflow.spec.ts      # Complete user journey tests (presets, matrix, modals, XML export)
@@ -100,8 +101,11 @@ Conflicts are rated across a 4-tier severity spectrum:
   - Pairwise action evaluation (`evaluateActions`) on multi-input actions must not abort early on Redundant before checking all input pairs for higher-priority Fatal collisions.
   - Conflict reports (`auditDocument`) must sort Fatal collisions before Warnings, and Warnings before Redundancies.
 
-### D. Device Re-Indexing & Options Fidelity
+### D. Device Re-Indexing, Orphan Discovery, Pairing & Options Fidelity
 - Swapping device numbers in `DeviceRack` must update `<options>` instance attributes AND rewrite all matching `jsX_` prefixes across all actions during export.
+- **Orphan `jsX_` Discovery**: `resolveDocumentJoysticks()` (`apps/web/src/utils/devicePairing.ts`) must synthesize cards for any `jsX_` instances referenced in `<actionmap>` bindings that lack an explicit `<options type="joystick">` block so they are visible, swappable, and flagged in `DeviceRack`.
+- **Browser-to-XML Gamepad Pairing**: Never treat HTML5 `gamepad.index + 1` as Star Citizen's DirectInput `jsX` order when pairing data is available. `autoPairBrowserGamepads()` auto-matches unambiguous VID+PID / product names and keeps identical dual sticks ambiguous until identified via "Identify / Press Button" or manual slot selection; the active pairing must be applied consistently in `useGamepadListener`, `BindingEditorModal`, and `HardwareInspector`.
+- **Clear Swap Preview State**: When `hardwareMapping` has active swaps, the UI must clearly distinguish Original XML IDs from Export Target IDs across `BindingTable`, `HardwareInspector`, and `ConflictViewer` via the Staged Device Swap banner and Export ID preview toggle.
 - **Lossless Options Round-Tripping**: `<options type="joystick">` elements configure hardware devices. Parsers and exporters must preserve and round-trip:
   - Axis inversions: `<flight_move_pitch invert="1"/>` or `<invert axis="pitch" val="1"/>`
   - Axis deadzones: `deadzone="0.05"`

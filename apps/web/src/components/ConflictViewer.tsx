@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ConflictReport, ConflictDetails } from '@sc-mapping/shared-types';
 import { ConflictSeverity } from '@sc-mapping/shared-types';
+import { ActionMapsExporter } from '@sc-mapping/parser';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -13,8 +14,13 @@ import {
   Sparkles,
   Trash2,
   Zap,
+  Gamepad2,
   X
 } from 'lucide-react';
+import {
+  getDeviceContextForInput,
+  type ResolvedJoystickDevice
+} from '../utils/devicePairing';
 
 interface ConflictViewerProps {
   report: ConflictReport | null;
@@ -22,6 +28,9 @@ interface ConflictViewerProps {
   onDeviceScopeChange: (scope: string) => void;
   onSelectAction: (actionName: string) => void;
   onAutoFix?: (conflict: ConflictDetails) => void;
+  devices?: ResolvedJoystickDevice[];
+  hardwareMapping?: Map<number, number>;
+  previewRemapped?: boolean;
 }
 
 export const ConflictViewer: React.FC<ConflictViewerProps> = ({
@@ -29,7 +38,10 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
   deviceScope,
   onDeviceScopeChange,
   onSelectAction,
-  onAutoFix
+  onAutoFix,
+  devices = [],
+  hardwareMapping,
+  previewRemapped = false
 }) => {
   const [filterSeverity, setFilterSeverity] = useState<'all' | 'fatal' | 'warning' | 'redundant'>('all');
   const [searchConflict, setSearchConflict] = useState('');
@@ -45,10 +57,16 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
     if (filterSeverity === 'redundant' && c.severity !== ConflictSeverity.Redundant) return false;
     if (searchConflict) {
       const q = searchConflict.toLowerCase();
+      const deviceCtx = devices.length > 0 ? getDeviceContextForInput(c.sharedInput, devices) : null;
+      const rewritten = hardwareMapping && hardwareMapping.size > 0
+        ? ActionMapsExporter.rewriteHardwareInput(c.sharedInput, hardwareMapping)
+        : c.sharedInput;
       return (
         c.sourceAction.toLowerCase().includes(q) ||
         c.targetAction.toLowerCase().includes(q) ||
         c.sharedInput.toLowerCase().includes(q) ||
+        rewritten.toLowerCase().includes(q) ||
+        (deviceCtx ? deviceCtx.displayName.toLowerCase().includes(q) || deviceCtx.fullName.toLowerCase().includes(q) : false) ||
         c.reason.toLowerCase().includes(q)
       );
     }
@@ -250,6 +268,12 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
             const targetIsObsolete = Boolean(
               c.deprecatedAction && c.deprecatedAction.toLowerCase().includes(c.targetAction.toLowerCase())
             );
+            const deviceCtx = devices.length > 0 ? getDeviceContextForInput(c.sharedInput, devices) : null;
+            const rewrittenInput = hardwareMapping && hardwareMapping.size > 0
+              ? ActionMapsExporter.rewriteHardwareInput(c.sharedInput, hardwareMapping)
+              : c.sharedInput;
+            const isInputSwapped = rewrittenInput !== c.sharedInput;
+            const displayedInput = previewRemapped && isInputSwapped ? rewrittenInput : c.sharedInput;
 
             return (
               <div
@@ -262,9 +286,44 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
                       {badgeText}
                     </span>
 
-                    <span className="conflict-input-tag">
-                      {c.sharedInput}
+                    <span
+                      className="conflict-input-tag"
+                      title={
+                        deviceCtx
+                          ? `${c.sharedInput} — ${deviceCtx.fullName}${isInputSwapped ? ` (Exports as ${rewrittenInput})` : ''}`
+                          : c.sharedInput
+                      }
+                    >
+                      {displayedInput}
                     </span>
+
+                    {deviceCtx && (
+                      <span
+                        data-testid={`conflict-device-name-${idx}`}
+                        className={`text-[11px] font-mono px-2 py-0.5 rounded border inline-flex items-center gap-1 max-w-[220px] truncate ${
+                          deviceCtx.isOrphan
+                            ? 'bg-[rgba(255,183,0,0.12)] text-[#ffb700] border-[#ffb700]/40'
+                            : 'bg-[#090d15] text-[#cbd5e1] border-[#2d415f]'
+                        }`}
+                        title={deviceCtx.fullName}
+                      >
+                        <Gamepad2 className="w-3 h-3 text-[#00e5ff] shrink-0" />
+                        <span className="truncate">{deviceCtx.displayName}</span>
+                      </span>
+                    )}
+
+                    {isInputSwapped && (
+                      <span
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[rgba(255,170,0,0.18)] text-[#ffaa00] border border-[#ffaa00]/40 font-semibold"
+                        title={
+                          previewRemapped
+                            ? `Previewing export ID (${rewrittenInput}). Original XML binding is ${c.sharedInput}.`
+                            : `Original XML binding (${c.sharedInput}) will export as ${rewrittenInput}.`
+                        }
+                      >
+                        {previewRemapped ? `XML: ${c.sharedInput}` : `→ Export: ${rewrittenInput}`}
+                      </span>
+                    )}
 
                     <span className="text-xs text-[#8492a6] px-1">in</span>
 

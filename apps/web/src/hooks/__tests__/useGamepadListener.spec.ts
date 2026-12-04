@@ -410,4 +410,61 @@ describe('useGamepadListener hook', () => {
     act(() => { triggerRaf(); });
     expect(onInputDetected).toHaveBeenCalledTimes(2);
   });
+
+  it('uses gamepadToXmlMap pairing instead of assuming gamepad.index + 1 === jsX', () => {
+    const pad0: Partial<Gamepad> = {
+      index: 0,
+      id: 'VKBsim Gladiator EVO L',
+      connected: true,
+      buttons: [{ pressed: false, value: 0 } as GamepadButton],
+      axes: []
+    };
+    const pad1: Partial<Gamepad> = {
+      index: 1,
+      id: 'VKBsim Gladiator EVO R',
+      connected: true,
+      buttons: [{ pressed: false, value: 0 } as GamepadButton],
+      axes: []
+    };
+    mockGamepads([pad0, pad1]);
+
+    // Browser slot 0 -> XML js2, Browser slot 1 -> XML js1
+    const pairingMap = new Map<number, number>([[0, 2], [1, 1]]);
+    const onInputDetected = vi.fn();
+
+    renderHook(() =>
+      useGamepadListener({
+        isListening: true,
+        gamepadToXmlMap: pairingMap,
+        onInputDetected
+      })
+    );
+
+    // Baseline tick
+    act(() => { triggerRaf(); });
+
+    // Press button 1 on browser slot 0 -> must emit js2_button1
+    pad0.buttons = [{ pressed: true, value: 1.0 } as GamepadButton];
+    act(() => { triggerRaf(); });
+
+    expect(onInputDetected).toHaveBeenLastCalledWith({
+      gamepadIndex: 0,
+      logicalDeviceInstance: 2,
+      scInputString: 'js2_button1',
+      inputType: 'button',
+      rawValue: 1.0
+    });
+
+    // Press button 1 on browser slot 1 -> must emit js1_button1
+    pad1.buttons = [{ pressed: true, value: 1.0 } as GamepadButton];
+    act(() => { triggerRaf(); });
+
+    expect(onInputDetected).toHaveBeenLastCalledWith({
+      gamepadIndex: 1,
+      logicalDeviceInstance: 1,
+      scInputString: 'js1_button1',
+      inputType: 'button',
+      rawValue: 1.0
+    });
+  });
 });

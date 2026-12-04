@@ -18,6 +18,10 @@ import {
   Gamepad2
 } from 'lucide-react';
 import { useGamepadListener } from '../hooks/useGamepadListener';
+import {
+  getDeviceContextForInput,
+  type ResolvedJoystickDevice
+} from '../utils/devicePairing';
 
 interface BindingEditorModalProps {
   mapName: string;
@@ -25,6 +29,8 @@ interface BindingEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (mapName: string, actionName: string, inputs: BindingInput[], label?: string) => void;
+  gamepadToXmlMap?: Map<number, number>;
+  devices?: ResolvedJoystickDevice[];
 }
 
 export const BindingEditorModal: React.FC<BindingEditorModalProps> = ({
@@ -32,7 +38,9 @@ export const BindingEditorModal: React.FC<BindingEditorModalProps> = ({
   action,
   isOpen,
   onClose,
-  onSave
+  onSave,
+  gamepadToXmlMap,
+  devices = []
 }) => {
   const [inputs, setInputs] = useState<BindingInput[]>([]);
   const [isCapturingIndex, setIsCapturingIndex] = useState<number | null>(null);
@@ -47,6 +55,7 @@ export const BindingEditorModal: React.FC<BindingEditorModalProps> = ({
   // Hook for capturing hardware input
   useGamepadListener({
     isListening: isCapturingIndex !== null,
+    gamepadToXmlMap,
     onInputDetected: (evt) => {
       if (isCapturingIndex !== null) {
         handleUpdateInputString(isCapturingIndex, evt.scInputString);
@@ -219,6 +228,15 @@ export const BindingEditorModal: React.FC<BindingEditorModalProps> = ({
                           {isCapturing ? 'Listening...' : 'Capture'}
                         </button>
                       </div>
+                      {(() => {
+                        const devCtx = devices.length > 0 ? getDeviceContextForInput(inp.input, devices) : null;
+                        if (!devCtx) return null;
+                        return (
+                          <div className="mt-1 text-[10px] font-mono text-[#94a3b8] truncate" title={devCtx.fullName}>
+                            → <span className="text-[#00e5ff]">js{devCtx.instance}</span> (In-Game {devCtx.instance}:) • <span className="text-[#cbd5e1]">{devCtx.displayName}</span>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Activation Mode & Multi-Tap */}

@@ -68,7 +68,7 @@ describe('HardwareInspector Component', () => {
       />
     );
 
-    expect(screen.getByText(/DirectInput ID: js1/i)).toBeDefined();
+    expect(screen.getByText(/XML Target: js1/i)).toBeDefined();
     expect(screen.getAllByText(/VKB Gladiator Right/i).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -82,7 +82,7 @@ describe('HardwareInspector Component', () => {
       />
     );
 
-    expect(screen.getByText(/DirectInput ID: js2/i)).toBeDefined();
+    expect(screen.getByText(/XML Target: js2/i)).toBeDefined();
     expect(screen.getAllByText(/VKB Gladiator Left/i).length).toBeGreaterThanOrEqual(1);
   });
 
@@ -114,7 +114,7 @@ describe('HardwareInspector Component', () => {
       />
     );
 
-    expect(screen.getByText(/DirectInput ID: js2/i)).toBeDefined();
+    expect(screen.getByText(/XML Target: js2/i)).toBeDefined();
     expect(screen.getByText(/Inspected Hardware Trigger/i)).toBeDefined();
     expect(screen.getAllByText(/js2_button2/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/v_strafe_up/i).length).toBeGreaterThanOrEqual(1);
@@ -164,12 +164,12 @@ describe('HardwareInspector Component', () => {
   it('supports uncontrolled device and input state when callbacks are not provided', () => {
     render(<HardwareInspector doc={doc} onSelectAction={vi.fn()} />);
 
-    expect(screen.getByText(/DirectInput ID: js1/i)).toBeDefined();
+    expect(screen.getByText(/XML Target: js1/i)).toBeDefined();
 
     // Select second device via dropdown in uncontrolled mode
     const select = screen.getByRole('combobox');
     fireEvent.change(select, { target: { value: '1' } });
-    expect(screen.getByText(/DirectInput ID: js2/i)).toBeDefined();
+    expect(screen.getByText(/XML Target: js2/i)).toBeDefined();
 
     // Click button 2 on js2 in uncontrolled mode
     const btn2 = screen.getByTitle('Physical Button 2 (XML: js2_button2)');
@@ -262,7 +262,7 @@ describe('HardwareInspector Component', () => {
     render(<HardwareInspector doc={null} onSelectAction={vi.fn()} />);
 
     expect(screen.getByText(/Joystick 1 \(Primary Flight Stick\)/i)).toBeDefined();
-    expect(screen.getByText(/DirectInput ID: js1/i)).toBeDefined();
+    expect(screen.getByText(/XML Target: js1/i)).toBeDefined();
   });
 
   it('resets selectedDeviceIndex to 0 if out of range', () => {
@@ -379,5 +379,61 @@ describe('HardwareInspector Component', () => {
 
     unmount();
     expect(cancelMock).toHaveBeenCalled();
+  });
+
+  it('pairs browser slot 0 to XML js2 via pairingSummary and emits js2_button2 on press', () => {
+    const mockGamepadSlot0: any = {
+      index: 0,
+      id: 'VKB Gladiator Left (js2)',
+      connected: true,
+      buttons: [
+        { pressed: false, value: 0 },
+        { pressed: true, value: 1.0 }
+      ],
+      axes: []
+    };
+
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      getGamepads: () => [mockGamepadSlot0]
+    });
+
+    render(
+      <HardwareInspector
+        doc={doc}
+        selectedDeviceIndex={1}
+        onSelectAction={vi.fn()}
+      />
+    );
+
+    // Frame 1 discovers live gamepad and auto-matches slot 0 -> js2 by name
+    stepFrame();
+    // Frame 2 polls the newly matched activeTargetRef (slot 0 -> js2)
+    stepFrame();
+
+    expect(screen.getByText(/XML Target: js2/i)).toBeDefined();
+    expect(screen.getByText(/Browser Slot #0 \(Auto Name Match\)/i)).toBeDefined();
+    expect(screen.getAllByText('js2_button2').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('v_strafe_up').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('displays Export Target badge and previewed input when hardwareMapping swaps js1 and js2', () => {
+    const swappedMapping = new Map<number, number>([[1, 2], [2, 1]]);
+    render(
+      <HardwareInspector
+        doc={doc}
+        selectedDeviceIndex={0}
+        selectedInput="js1_button4"
+        hardwareMapping={swappedMapping}
+        previewRemapped={true}
+        onSelectAction={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/XML Target: js1/i)).toBeDefined();
+    expect(screen.getByText(/Export Target: js2/i)).toBeDefined();
+    expect(screen.getByText('Export Preview')).toBeDefined();
+    expect(screen.getAllByText('js2_button4').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('v_boost').length).toBeGreaterThanOrEqual(1);
   });
 });

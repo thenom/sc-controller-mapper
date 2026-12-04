@@ -1,20 +1,33 @@
-import React, { useState, useEffect, useRef } from 'react';
-import type { ActionMapsDocument, ActionBinding, JoystickDeviceOption } from '@sc-mapping/shared-types';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import type { ActionMapsDocument, ActionBinding } from '@sc-mapping/shared-types';
+import { ActionMapsExporter } from '@sc-mapping/parser';
 import {
   Gamepad2,
   Activity,
   ExternalLink,
   Sliders,
   Radio,
-  CheckCircle2,
   Crosshair,
   HelpCircle,
   Zap,
   Info,
   X,
-  Compass
+  Compass,
+  Link2,
+  AlertTriangle,
+  ArrowRightLeft
 } from 'lucide-react';
 import { decodeHatAxis, isHatRestSentinel, HatDirection } from '../utils/gamepadHatDecoder';
+import {
+  autoPairBrowserGamepads,
+  resolveDocumentJoysticks,
+  toBrowserGamepadInfo,
+  getDeviceContextForInput,
+  type BrowserGamepadInfo,
+  type GamepadPairingSummary,
+  type PairingOrigin,
+  type ResolvedJoystickDevice
+} from '../utils/devicePairing';
 
 export interface HardwareInspectorProps {
   doc: ActionMapsDocument | null;
@@ -24,6 +37,22 @@ export interface HardwareInspectorProps {
   onSelectDeviceIndex?: (index: number) => void;
   selectedInput?: string | null;
   onSelectInput?: (input: string | null) => void;
+  /** Optional resolved joystick devices from parent (includes synthesized orphan devices) */
+  resolvedDevices?: ResolvedJoystickDevice[];
+  /** Optional connected browser gamepads from parent */
+  connectedGamepads?: BrowserGamepadInfo[];
+  /** Optional browser-to-XML pairing summary from parent */
+  pairingSummary?: GamepadPairingSummary;
+  /** Currently active pairing capture target XML jsX instance */
+  pairingTargetJs?: number | null;
+  onStartPairing?: (xmlInstance: number) => void;
+  onCancelPairing?: () => void;
+  onManualPair?: (browserIndex: number, xmlInstance: number) => void;
+  onClearPairing?: (xmlInstance: number) => void;
+  /** Active hardware instance remapping table from DeviceRack */
+  hardwareMapping?: Map<number, number>;
+  /** Whether to preview remapped export jsX IDs */
+  previewRemapped?: boolean;
 }
 
 interface DetectedInputState {
@@ -36,19 +65,53 @@ interface DetectedInputState {
   lastInputString: string | null;
 }
 
+type InspectorPairingStatus = PairingOrigin | 'unverified' | 'offline';
+
+interface InspectorDeviceEntry {
+  /** Browser gamepad slot index if paired/active, or null in offline simulation mode */
+  browserSlotIndex: number | null;
+  /** Browser gamepad raw id if paired/active */
+  browserDeviceName: string | null;
+  /** 1-based XML jsX instance number */
+  jsNumber: number;
+  /** XML device clean display name */
+  xmlName: string;
+  /** Full raw XML Product string */
+  xmlFullName: string;
+  /** Whether this XML device is an orphan (no <options> block) */
+  isOrphan: boolean;
+  buttons: number;
+  axes: number;
+  isLive: boolean;
+  pairingStatus: InspectorPairingStatus;
+}
+
 const AXIS_NAMES = ['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2'];
 
 export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
   doc,
   onSelectAction,
-  onEditAction,
   selectedDeviceIndex: controlledDeviceIndex,
   onSelectDeviceIndex,
   selectedInput: controlledSelectedInput,
-  onSelectInput
+  onSelectInput,
+  resolvedDevices: propResolvedDevices,
+  connectedGamepads: propConnectedGamepads,
+  pairingSummary: propPairingSummary,
+  pairingTargetJs = null,
+  onStartPairing,
+  onCancelPairing,
+  onManualPair,
+  onClearPairing,
+  hardwareMapping,
+  previewRemapped = false
 }) => {
   const [internalDeviceIndex, setInternalDeviceIndex] = useState<number>(0);
   const [internalPersistentPressed, setInternalPersistentPressed] = useState<string | null>(null);
+  const [polledGamepads, setPolledGamepads] = useState<BrowserGamepadInfo[]>([]);
+  const [localManualOverrides, setLocalManualOverrides] = useState<Map<number, number>>(new Map());
+  const [inputState, setInputState] = useState<DetectedInputState | null>(null);
+  const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
 
   const selectedDeviceIndex = controlledDeviceIndex !== undefined ? controlledDeviceIndex : internalDeviceIndex;
   const setSelectedDeviceIndex = (idx: number) => {
@@ -73,49 +136,140 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
     persistentPressedRef.current = persistentPressed;
   }, [persistentPressed]);
 
-  const [connectedDevices, setConnectedDevices] = useState<Array<{ index: number; id: string; buttons: number; axes: number }>>([]);
-  const [inputState, setInputState] = useState<DetectedInputState | null>(null);
-  const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
-
   const reqRef = useRef<number | null>(null);
   // Track detected hat axes: key = `gp_${deviceIndex}_axis_${axisIndex}` -> hatNumber (1, 2, ...)
   const knownHatAxesRef = useRef<Map<string, number>>(new Map());
 
-  // Extract XML devices from loaded profile
-  const xmlJoysticks = React.useMemo(() => {
-    if (!doc) return [];
-    return doc.devices.filter((d): d is JoystickDeviceOption => d.type === 'joystick');
-  }, [doc]);
+  // Extract XML devices (explicit + synthesized orphans) from loaded profile
+  const xmlJoysticks = useMemo<ResolvedJoystickDevice[]>(() => {
+    if (propResolvedDevices) return propResolvedDevices;
+    return resolveDocumentJoysticks(doc);
+  }, [doc, propResolvedDevices]);
 
-  // Comprehensive device list: live connected gamepads OR XML profile devices
-  const availableDevices = React.useMemo(() => {
-    if (connectedDevices.length > 0) {
-      return connectedDevices.map(d => ({
-        index: d.index,
-        jsNumber: d.index + 1,
-        name: d.id,
-        buttons: Math.max(d.buttons, 32),
-        axes: Math.max(d.axes, 8),
-        isLive: true
-      }));
+  // Prefer live polled gamepads (updated on every animation frame) merged with parent prop if polled is empty
+  const effectiveGamepads = useMemo<BrowserGamepadInfo[]>(() => {
+    if (polledGamepads.length > 0) return polledGamepads;
+    return propConnectedGamepads || [];
+  }, [polledGamepads, propConnectedGamepads]);
+
+  // Pairing summary: use parent-managed summary when provided and gamepads match, else compute locally
+  const effectivePairing = useMemo<GamepadPairingSummary>(() => {
+    if (propPairingSummary && polledGamepads.length === 0) {
+      return propPairingSummary;
+    }
+    if (propPairingSummary) {
+      // Rebuild with current polledGamepads preserving any manual overrides from parent summary
+      const manualMap = new Map<number, number>();
+      propPairingSummary.xmlToBrowser.forEach((entry, xmlInst) => {
+        if (entry.origin === 'manual') {
+          manualMap.set(entry.browserIndex, xmlInst);
+        }
+      });
+      return autoPairBrowserGamepads(effectiveGamepads, xmlJoysticks, manualMap);
+    }
+    return autoPairBrowserGamepads(effectiveGamepads, xmlJoysticks, localManualOverrides);
+  }, [propPairingSummary, polledGamepads.length, effectiveGamepads, xmlJoysticks, localManualOverrides]);
+
+  // Build unified device list anchored to XML profile devices, enriched with paired live browser gamepads
+  const availableDevices = useMemo<InspectorDeviceEntry[]>(() => {
+    if (xmlJoysticks.length > 0) {
+      return xmlJoysticks.map(dev => {
+        const paired = effectivePairing.xmlToBrowser.get(dev.instance);
+        if (paired) {
+          const gp = effectiveGamepads.find(g => g.index === paired.browserIndex);
+          if (gp) {
+            return {
+              browserSlotIndex: gp.index,
+              browserDeviceName: gp.id,
+              jsNumber: dev.instance,
+              xmlName: dev.displayName,
+              xmlFullName: dev.productName,
+              isOrphan: dev.isOrphan,
+              buttons: Math.max(gp.buttons, 32),
+              axes: Math.max(gp.axes, 8),
+              isLive: true,
+              pairingStatus: paired.origin
+            };
+          }
+        }
+
+        // Unverified positional fallback ONLY if slot (instance - 1) is connected and NOT paired to another XML device
+        const fallbackSlotIdx = dev.instance - 1;
+        const fallbackGp = effectiveGamepads.find(
+          g => g.index === fallbackSlotIdx && !effectivePairing.browserToXml.has(g.index)
+        );
+        if (fallbackGp) {
+          return {
+            browserSlotIndex: fallbackGp.index,
+            browserDeviceName: fallbackGp.id,
+            jsNumber: dev.instance,
+            xmlName: dev.displayName,
+            xmlFullName: dev.productName,
+            isOrphan: dev.isOrphan,
+            buttons: Math.max(fallbackGp.buttons, 32),
+            axes: Math.max(fallbackGp.axes, 8),
+            isLive: true,
+            pairingStatus: 'unverified'
+          };
+        }
+
+        return {
+          browserSlotIndex: null,
+          browserDeviceName: null,
+          jsNumber: dev.instance,
+          xmlName: dev.displayName,
+          xmlFullName: dev.productName,
+          isOrphan: dev.isOrphan,
+          buttons: 32,
+          axes: 8,
+          isLive: false,
+          pairingStatus: 'offline'
+        };
+      });
     }
 
-    if (xmlJoysticks.length > 0) {
-      return xmlJoysticks.map(d => ({
-        index: d.instance - 1,
-        jsNumber: d.instance,
-        name: d.productName,
-        buttons: 32,
-        axes: 8,
-        isLive: false
+    if (effectiveGamepads.length > 0) {
+      return effectiveGamepads.map(gp => ({
+        browserSlotIndex: gp.index,
+        browserDeviceName: gp.id,
+        jsNumber: gp.index + 1,
+        xmlName: gp.displayName,
+        xmlFullName: gp.id,
+        isOrphan: false,
+        buttons: Math.max(gp.buttons, 32),
+        axes: Math.max(gp.axes, 8),
+        isLive: true,
+        pairingStatus: 'unverified'
       }));
     }
 
     return [
-      { index: 0, jsNumber: 1, name: 'Joystick 1 (Primary Flight Stick)', buttons: 32, axes: 8, isLive: false },
-      { index: 1, jsNumber: 2, name: 'Joystick 2 (Secondary Throttle/Stick)', buttons: 32, axes: 8, isLive: false }
+      {
+        browserSlotIndex: null,
+        browserDeviceName: null,
+        jsNumber: 1,
+        xmlName: 'Joystick 1 (Primary Flight Stick)',
+        xmlFullName: 'Joystick 1 (Primary Flight Stick)',
+        isOrphan: false,
+        buttons: 32,
+        axes: 8,
+        isLive: false,
+        pairingStatus: 'offline'
+      },
+      {
+        browserSlotIndex: null,
+        browserDeviceName: null,
+        jsNumber: 2,
+        xmlName: 'Joystick 2 (Secondary Throttle/Stick)',
+        xmlFullName: 'Joystick 2 (Secondary Throttle/Stick)',
+        isOrphan: false,
+        buttons: 32,
+        axes: 8,
+        isLive: false,
+        pairingStatus: 'offline'
+      }
     ];
-  }, [connectedDevices, xmlJoysticks]);
+  }, [xmlJoysticks, effectiveGamepads, effectivePairing]);
 
   const safeDeviceIndex = availableDevices.length > 0
     ? Math.min(Math.max(0, selectedDeviceIndex), availableDevices.length - 1)
@@ -127,34 +281,66 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
     }
   }, [availableDevices.length, selectedDeviceIndex]);
 
+  const activeDevice = availableDevices[safeDeviceIndex] || availableDevices[0];
+  const activeJsNumber = activeDevice ? activeDevice.jsNumber : 1;
+  const activePrefix = `js${activeJsNumber}`;
+
+  const exportTargetInstance = hardwareMapping?.get(activeJsNumber) ?? activeJsNumber;
+  const isDeviceSwapped = exportTargetInstance !== activeJsNumber;
+  const displayPrefix = previewRemapped && isDeviceSwapped ? `js${exportTargetInstance}` : activePrefix;
+
+  // Keep refs to active target slot and jsNumber so the rAF loop reads the paired browser slot cleanly
+  const activeTargetRef = useRef<{ browserSlotIndex: number | null; jsNumber: number }>({
+    browserSlotIndex: activeDevice?.browserSlotIndex ?? null,
+    jsNumber: activeJsNumber
+  });
+  activeTargetRef.current = {
+    browserSlotIndex: activeDevice?.browserSlotIndex ?? null,
+    jsNumber: activeJsNumber
+  };
+
   // Poll Gamepad API
   useEffect(() => {
     const poll = () => {
       const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
-      const validGps: Array<{ index: number; id: string; buttons: number; axes: number }> = [];
+      const validGps: BrowserGamepadInfo[] = [];
 
       for (let i = 0; i < gamepads.length; i++) {
         const gp = gamepads[i];
         if (gp && gp.connected) {
-          validGps.push({
-            index: i,
-            id: gp.id,
-            buttons: gp.buttons.length,
-            axes: gp.axes.length
-          });
+          validGps.push(
+            toBrowserGamepadInfo({
+              index: gp.index ?? i,
+              id: gp.id,
+              buttons: gp.buttons,
+              axes: gp.axes
+            })
+          );
         }
       }
-      setConnectedDevices(validGps);
 
+      setPolledGamepads(prev => {
+        if (prev.length === validGps.length && prev.every((p, idx) => p.index === validGps[idx].index && p.id === validGps[idx].id && p.buttons === validGps[idx].buttons && p.axes === validGps[idx].axes)) {
+          return prev;
+        }
+        return validGps;
+      });
+
+      const { browserSlotIndex, jsNumber } = activeTargetRef.current;
       let targetGp: Gamepad | null = null;
-      if (validGps.length > 0) {
-        const targetValidGp = validGps[safeDeviceIndex] || validGps[0];
-        targetGp = targetValidGp ? gamepads[targetValidGp.index] : null;
+      if (browserSlotIndex !== null) {
+        for (let i = 0; i < gamepads.length; i++) {
+          const gp = gamepads[i];
+          if (gp && gp.connected && (gp.index ?? i) === browserSlotIndex) {
+            targetGp = gp;
+            break;
+          }
+        }
       }
 
       if (targetGp && targetGp.connected) {
-        const jsNumber = targetGp.index + 1;
         const scPrefix = `js${jsNumber}`;
+        const gpSlot = targetGp.index ?? browserSlotIndex ?? 0;
         const activeButtons: number[] = [];
         const activeAxes: Array<{ index: number; name: string; value: number; scName: string }> = [];
         const activeHats: Array<{ hatNumber: number; direction: HatDirection; scName: string; angleDeg: number }> = [];
@@ -173,18 +359,17 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
         // Sample axes & DirectInput POV hats
         for (let a = 0; a < targetGp.axes.length; a++) {
           const val = targetGp.axes[a];
-          const axisKey = `gp_${targetGp.index}_axis_${a}`;
+          const axisKey = `gp_${gpSlot}_axis_${a}`;
 
           // DirectInput Hat Sentinel (~1.2857 / > 1.05) denotes Center / At Rest
           if (isHatRestSentinel(val) || val > 1.05) {
             if (!knownHatAxesRef.current.has(axisKey)) {
               let count = 0;
               for (const [k] of knownHatAxesRef.current) {
-                if (k.startsWith(`gp_${targetGp.index}_`)) count++;
+                if (k.startsWith(`gp_${gpSlot}_`)) count++;
               }
               knownHatAxesRef.current.set(axisKey, count + 1);
             }
-            // Centered at rest: do not record as active analog axis or latest input
             continue;
           }
 
@@ -224,7 +409,7 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
         }
 
         setInputState({
-          deviceIndex: targetGp.index,
+          deviceIndex: gpSlot,
           deviceName: targetGp.id,
           scDevicePrefix: scPrefix,
           activeButtons,
@@ -243,14 +428,41 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
     return () => {
       if (reqRef.current) cancelAnimationFrame(reqRef.current);
     };
-  }, [safeDeviceIndex]);
+  }, []);
 
-  const activeDevice = availableDevices[safeDeviceIndex] || availableDevices[0];
-  const activeJsNumber = activeDevice ? activeDevice.jsNumber : 1;
-  const activePrefix = `js${activeJsNumber}`;
+  const handleSelectBrowserSlot = (value: string) => {
+    if (value === '') {
+      if (onClearPairing) {
+        onClearPairing(activeJsNumber);
+      } else {
+        setLocalManualOverrides(prev => {
+          const next = new Map(prev);
+          for (const [bIdx, xInst] of next.entries()) {
+            if (xInst === activeJsNumber) next.delete(bIdx);
+          }
+          return next;
+        });
+      }
+      return;
+    }
+
+    const browserIdx = parseInt(value, 10);
+    if (onManualPair) {
+      onManualPair(browserIdx, activeJsNumber);
+    } else {
+      setLocalManualOverrides(prev => {
+        const next = new Map(prev);
+        for (const [bIdx, xInst] of next.entries()) {
+          if (xInst === activeJsNumber) next.delete(bIdx);
+        }
+        next.set(browserIdx, activeJsNumber);
+        return next;
+      });
+    }
+  };
 
   // Find all bindings mapped to the currently inspected trigger
-  const boundActions = React.useMemo(() => {
+  const boundActions = useMemo(() => {
     if (!doc || !persistentPressed) return [];
     const hits: Array<{ mapName: string; action: ActionBinding; input: string }> = [];
 
@@ -268,6 +480,35 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
     }
     return hits;
   }, [doc, persistentPressed]);
+
+  const inspectedDeviceCtx = useMemo(() => {
+    if (!persistentPressed) return null;
+    return getDeviceContextForInput(persistentPressed, xmlJoysticks);
+  }, [persistentPressed, xmlJoysticks]);
+
+  const displayedPressedInput = useMemo(() => {
+    if (!persistentPressed) return null;
+    if (previewRemapped && hardwareMapping && hardwareMapping.size > 0) {
+      return ActionMapsExporter.rewriteHardwareInput(persistentPressed, hardwareMapping);
+    }
+    return persistentPressed;
+  }, [persistentPressed, previewRemapped, hardwareMapping]);
+
+  const exportPressedInput = useMemo(() => {
+    if (!persistentPressed || !hardwareMapping || hardwareMapping.size === 0) return null;
+    const rewritten = ActionMapsExporter.rewriteHardwareInput(persistentPressed, hardwareMapping);
+    return rewritten !== persistentPressed ? rewritten : null;
+  }, [persistentPressed, hardwareMapping]);
+
+  const isCapturingThis = pairingTargetJs === activeJsNumber;
+
+  const pairingBadgeLabel = (status: InspectorPairingStatus, slotIdx: number | null) => {
+    if (slotIdx === null || status === 'offline') return 'Not Paired (Simulation Mode)';
+    if (status === 'manual') return `Browser Slot #${slotIdx} (Verified Pair)`;
+    if (status === 'auto-vidpid') return `Browser Slot #${slotIdx} (Auto VID/PID Match)`;
+    if (status === 'auto-name') return `Browser Slot #${slotIdx} (Auto Name Match)`;
+    return `Browser Slot #${slotIdx} (Unverified Order)`;
+  };
 
   return (
     <div className="glass-panel p-6 mb-8 border-[#00f0ff]/40 shadow-[0_0_30px_rgba(0,240,255,0.08)]">
@@ -301,7 +542,7 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
               </button>
             </div>
             <p className="text-xs text-[#94a3b8] mt-0.5">
-              Press any physical button on your stick, or click any button in the grid below to see its exact Star Citizen code and mapped actions.
+              Press any physical button on your paired stick, or click any button in the grid below to inspect its XML input code and mapped actions.
             </p>
           </div>
         </div>
@@ -310,6 +551,7 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
         <div className="flex items-center gap-2">
           <Gamepad2 className="w-4 h-4 text-[#00f0ff]" />
           <select
+            aria-label="Select inspected XML joystick device"
             value={safeDeviceIndex}
             onChange={(e) => {
               const newIdx = parseInt(e.target.value, 10);
@@ -320,11 +562,15 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
             }}
             className="text-xs font-mono bg-[#090d15] border border-[#2d415f] rounded px-3 py-2 text-white focus:border-[#00f0ff] focus:outline-none"
           >
-            {availableDevices.map((dev, idx) => (
-              <option key={idx} value={idx}>
-                js{dev.jsNumber}: {dev.name.slice(0, 32)}... {dev.isLive ? '(Live)' : '(XML)'}
-              </option>
-            ))}
+            {availableDevices.map((dev, idx) => {
+              const mappedTarget = hardwareMapping?.get(dev.jsNumber) ?? dev.jsNumber;
+              const swapNote = mappedTarget !== dev.jsNumber ? ` → js${mappedTarget}` : '';
+              return (
+                <option key={idx} value={idx}>
+                  XML js{dev.jsNumber}{swapNote}: {dev.xmlName.slice(0, 32)} {dev.isLive ? `(Slot #${dev.browserSlotIndex})` : '(XML)'}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
@@ -334,17 +580,65 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
         {/* Left Column: Interactive Button Matrix & Axes (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           {/* Active Device Info Box */}
-          <div className="p-4 rounded-lg bg-[#090d15] border border-[#2d415f]">
-            <div className="flex items-center justify-between text-xs font-mono mb-2">
-              <span className="text-[#94a3b8]">Target Device:</span>
-              <span className="text-[#00f0ff] font-bold px-2.5 py-0.5 rounded bg-[rgba(0,240,255,0.15)] border border-[#00f0ff]/30">
-                DirectInput ID: {activePrefix}
+          <div className="p-4 rounded-lg bg-[#090d15] border border-[#2d415f] space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2 text-xs font-mono">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[#94a3b8]">Inspecting Profile Stick:</span>
+                <span
+                  className="text-[#00f0ff] font-bold px-2.5 py-0.5 rounded bg-[rgba(0,240,255,0.15)] border border-[#00f0ff]/30"
+                  title={`Star Citizen XML js${activeJsNumber} (In-Game Joystick ${activeJsNumber} / "${activeJsNumber}:")`}
+                >
+                  XML Target: {activePrefix}
+                </span>
+                <span className="text-[11px] text-[#94a3b8]">(In-Game {activeJsNumber}:)</span>
+                {isDeviceSwapped && (
+                  <span
+                    className="text-[#ffaa00] font-bold px-2.5 py-0.5 rounded bg-[rgba(255,170,0,0.15)] border border-[#ffaa00]/40 inline-flex items-center gap-1"
+                    title={`On Export XML, this stick's bindings will be written as js${exportTargetInstance}_ (In-Game ${exportTargetInstance}:)`}
+                  >
+                    <ArrowRightLeft className="w-3 h-3" />
+                    Export Target: js{exportTargetInstance}
+                  </span>
+                )}
+              </div>
+
+              <span
+                className={`px-2 py-0.5 rounded text-[11px] font-mono border inline-flex items-center gap-1 ${
+                  activeDevice?.pairingStatus === 'manual' ||
+                  activeDevice?.pairingStatus === 'auto-vidpid' ||
+                  activeDevice?.pairingStatus === 'auto-name'
+                    ? 'bg-[rgba(0,255,136,0.12)] text-[#00ff88] border-[rgba(0,255,136,0.35)]'
+                    : activeDevice?.pairingStatus === 'unverified'
+                      ? 'bg-[rgba(255,183,0,0.15)] text-[#ffb700] border-[#ffb700]/40'
+                      : 'bg-[#1e293b]/70 text-[#94a3b8] border-[#334155]'
+                }`}
+                title={activeDevice?.browserDeviceName || 'No live browser gamepad paired to this XML device'}
+              >
+                {activeDevice?.pairingStatus === 'unverified' ? (
+                  <AlertTriangle className="w-3 h-3" />
+                ) : (
+                  <Link2 className="w-3 h-3" />
+                )}
+                {pairingBadgeLabel(activeDevice?.pairingStatus || 'offline', activeDevice?.browserSlotIndex ?? null)}
               </span>
             </div>
-            <div className="text-sm font-semibold text-white truncate" title={activeDevice?.name}>
-              {activeDevice?.name}
+
+            <div className="text-sm font-semibold text-white truncate" title={activeDevice?.xmlFullName}>
+              {activeDevice?.xmlName}
+              {activeDevice?.isOrphan && (
+                <span className="ml-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[rgba(255,183,0,0.15)] text-[#ffb700] border border-[#ffb700]/40">
+                  No &lt;options&gt; in XML
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-4 text-xs font-mono text-[#94a3b8] mt-2">
+
+            {activeDevice?.browserDeviceName && (
+              <div className="text-[11px] font-mono text-[#94a3b8] truncate" title={activeDevice.browserDeviceName}>
+                Browser Gamepad: <span className="text-[#cbd5e1]">{activeDevice.browserDeviceName}</span>
+              </div>
+            )}
+
+            <div className="flex items-center flex-wrap gap-3 text-xs font-mono text-[#94a3b8]">
               <span>Buttons: <strong className="text-white">{activeDevice?.buttons || 32}</strong></span>
               <span>•</span>
               <span>Axes: <strong className="text-white">{activeDevice?.axes || 8}</strong></span>
@@ -353,6 +647,69 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
                 {activeDevice?.isLive ? 'Online (Physical Input Active)' : 'Offline / Standalone Profile'}
               </strong></span>
             </div>
+
+            {/* Browser-to-XML Gamepad Pairing Bar when live gamepads exist */}
+            {effectiveGamepads.length > 0 && (
+              <div className="pt-2.5 border-t border-[#1e293b] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {isCapturingThis ? (
+                    <div className="w-full p-2 rounded bg-[rgba(0,240,255,0.12)] border border-[#00f0ff]/60 flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#00f0ff] font-semibold flex items-center gap-1.5 animate-pulse">
+                        <Radio className="w-3.5 h-3.5" />
+                        Press any button on the physical stick for XML {activePrefix}...
+                      </span>
+                      {onCancelPairing && (
+                        <button
+                          type="button"
+                          onClick={onCancelPairing}
+                          className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#1e293b] text-white hover:bg-[#334155]"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 text-[11px] text-[#94a3b8]">
+                        <span>Live Browser Input for <code className="text-[#00f0ff]">{activePrefix}</code>:</span>
+                        <select
+                          aria-label={`Browser slot pairing for ${activePrefix}`}
+                          value={
+                            activeDevice?.pairingStatus === 'manual' ||
+                            activeDevice?.pairingStatus === 'auto-vidpid' ||
+                            activeDevice?.pairingStatus === 'auto-name'
+                              ? String(activeDevice.browserSlotIndex ?? '')
+                              : ''
+                          }
+                          onChange={(e) => handleSelectBrowserSlot(e.target.value)}
+                          className="text-[11px] font-mono bg-[#06080d] border border-[#2d415f] rounded px-2 py-1 text-[#e2e8f0] focus:border-[#00f0ff] focus:outline-none"
+                        >
+                          <option value="">Auto / Unverified Fallback</option>
+                          {effectiveGamepads.map(gp => (
+                            <option key={gp.index} value={String(gp.index)}>
+                              Browser Slot #{gp.index}: {gp.displayName.slice(0, 28)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {onStartPairing && (
+                        <button
+                          type="button"
+                          onClick={() => onStartPairing(activeJsNumber)}
+                          className="px-2.5 py-1 rounded text-[11px] font-mono font-semibold bg-[rgba(0,240,255,0.12)] hover:bg-[#00f0ff] text-[#00f0ff] hover:text-black border border-[#00f0ff]/40 transition-all inline-flex items-center gap-1"
+                        >
+                          <Radio className="w-3 h-3" />
+                          Identify / Press Button
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+                <p className="text-[10px] text-[#64748b] leading-snug">
+                  Pairing a Browser Slot only maps live button highlights inside this browser. To rewrite <code className="text-[#00f0ff]">jsX</code> IDs in your exported Star Citizen XML, drag-and-drop cards in the <strong>Device Rack</strong> below.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Interactive Physical Button Grid */}
@@ -371,6 +728,7 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
               {Array.from({ length: activeDevice?.buttons || 32 }, (_, i) => i + 1).map(bNum => {
                 const isPhysicallyPressed = inputState?.activeButtons.includes(bNum) || false;
                 const buttonCode = `${activePrefix}_button${bNum}`;
+                const shownCode = `${displayPrefix}_button${bNum}`;
                 const isSelected = persistentPressed === buttonCode;
 
                 return (
@@ -384,7 +742,11 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
                         ? 'bg-[rgba(0,240,255,0.25)] text-[#00f0ff] border-2 border-[#00f0ff] shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                         : 'bg-[#06080d] text-[#94a3b8] border border-[#1e293b] hover:border-[#00f0ff]/60 hover:text-white'
                     }`}
-                    title={`Physical Button ${bNum} (XML: ${buttonCode})`}
+                    title={
+                      previewRemapped && isDeviceSwapped
+                        ? `Physical Button ${bNum} (Export: ${shownCode} | XML: ${buttonCode})`
+                        : `Physical Button ${bNum} (XML: ${buttonCode})`
+                    }
                   >
                     <span className="text-[9px] opacity-60">B</span>
                     <span>{bNum}</span>
@@ -419,7 +781,6 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
             <div className="flex flex-col sm:flex-row items-center gap-6 justify-center py-2">
               {/* 3x3 Compass D-Pad Grid */}
               <div className="grid grid-cols-3 gap-1.5 w-full max-w-[280px]">
-                {/* Row 1: NW, N, NE */}
                 {(() => {
                   const renderHatBtn = (dir: HatDirection, label: string, suffix: string, desc: string) => {
                     const isPhysicallyPressed = inputState?.activeHats?.some(h => h.direction === dir) || false;
@@ -476,10 +837,10 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
                 </p>
                 <div className="pt-1 flex flex-wrap gap-1">
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1e293b] text-[#cbd5e1]">
-                    {activePrefix}_hat1_up
+                    {displayPrefix}_hat1_up
                   </span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1e293b] text-[#cbd5e1]">
-                    {activePrefix}_hat1_right
+                    {displayPrefix}_hat1_right
                   </span>
                 </div>
               </div>
@@ -494,10 +855,16 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {Array.from({ length: activeDevice?.axes || 8 }, (_, aIdx) => aIdx)
-                .filter(aIdx => !knownHatAxesRef.current.has(`gp_${activeDevice?.index}_axis_${aIdx}`))
+                .filter(aIdx => {
+                  const slotKey = activeDevice?.browserSlotIndex !== null && activeDevice?.browserSlotIndex !== undefined
+                    ? `gp_${activeDevice.browserSlotIndex}_axis_${aIdx}`
+                    : `gp_${activeJsNumber - 1}_axis_${aIdx}`;
+                  return !knownHatAxesRef.current.has(slotKey);
+                })
                 .map(aIdx => {
                   const axisName = AXIS_NAMES[aIdx] || `axis_${aIdx}`;
                   const scName = `${activePrefix}_${axisName}`;
+                  const displayAxisName = `${displayPrefix}_${axisName}`;
                   const currentAxis = inputState?.activeAxes.find(a => a.index === aIdx);
                   const val = currentAxis ? currentAxis.value : 0;
                   const percent = Math.round(((val + 1) / 2) * 100);
@@ -510,7 +877,7 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
                     >
                       <div className="flex items-center justify-between text-xs font-mono mb-1">
                         <span className="text-white font-bold">{axisName.toUpperCase()}</span>
-                        <span className="text-[#94a3b8]">{scName}</span>
+                        <span className="text-[#94a3b8]">{displayAxisName}</span>
                         <span className={Math.abs(val) > 0.1 ? 'text-[#00f0ff] font-bold' : 'text-[#64748b]'}>
                           {val.toFixed(2)}
                         </span>
@@ -540,16 +907,35 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
 
             {persistentPressed ? (
               <div>
-                <div className="text-2xl font-mono font-extrabold text-white mb-2 bg-[#06080d] p-3 rounded border border-[#2d415f] flex items-center justify-between">
-                  <span className="text-[#00f0ff]">{persistentPressed}</span>
-                  <span className="text-xs font-sans font-normal px-2.5 py-1 rounded bg-[rgba(0,240,255,0.15)] text-[#00f0ff] border border-[#00f0ff]/30">
-                    DirectInput Code
+                <div className="text-2xl font-mono font-extrabold text-white mb-2 bg-[#06080d] p-3 rounded border border-[#2d415f] flex items-center justify-between gap-2">
+                  <span className="text-[#00f0ff] truncate">{displayedPressedInput}</span>
+                  <span className={`text-xs font-sans font-normal px-2.5 py-1 rounded border shrink-0 ${
+                    previewRemapped && exportPressedInput
+                      ? 'bg-[rgba(255,170,0,0.15)] text-[#ffaa00] border-[#ffaa00]/40'
+                      : 'bg-[rgba(0,240,255,0.15)] text-[#00f0ff] border-[#00f0ff]/30'
+                  }`}>
+                    {previewRemapped && exportPressedInput ? 'Export Preview' : 'XML Input Code'}
                   </span>
                 </div>
 
-                <p className="text-xs text-[#94a3b8] mb-4">
-                  Star Citizen XML Key: <code className="text-[#00f0ff] font-bold">{persistentPressed}</code>
-                </p>
+                <div className="space-y-1 text-xs text-[#94a3b8] mb-4">
+                  <p>
+                    Star Citizen XML Key: <code className="text-[#00f0ff] font-bold">{persistentPressed}</code>
+                    {exportPressedInput && (
+                      <span className="ml-2 text-[#ffaa00] font-mono">
+                        → Export: <strong>{exportPressedInput}</strong>
+                      </span>
+                    )}
+                  </p>
+                  {inspectedDeviceCtx && (
+                    <p className="flex items-center gap-1.5 text-[11px]">
+                      <Gamepad2 className="w-3.5 h-3.5 text-[#00e5ff] shrink-0" />
+                      <span>
+                        XML Device: <strong className="text-white">{inspectedDeviceCtx.displayName}</strong>
+                      </span>
+                    </p>
+                  )}
+                </div>
 
                 {/* Actions Bound to this trigger */}
                 <div className="border-t border-[#2d415f] pt-4">
@@ -600,7 +986,7 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
                 <HelpCircle className="w-10 h-10 text-[#2d415f] mx-auto mb-2" />
                 <p className="text-sm font-semibold text-white mb-1">Click Any Button in the Grid</p>
                 <p className="max-w-xs mx-auto">
-                  Click button 12 (or press physical button 12 on your device) to immediately inspect what action it controls!
+                  Click button 12 (or press physical button 12 on your paired device) to immediately inspect what action it controls!
                 </p>
               </div>
             )}
@@ -629,11 +1015,11 @@ export const HardwareInspector: React.FC<HardwareInspectorProps> = ({
 
             <div className="space-y-3 text-xs text-[#cbd5e1] leading-relaxed">
               <p>
-                <strong>What does this section do?</strong> It bridges physical controller hardware to Star Citizen's binding terminology, helping you instantly identify which physical button or axis corresponds to what XML input ID.
+                <strong>What does this section do?</strong> It bridges physical controller hardware to Star Citizen&apos;s binding terminology, helping you instantly identify which physical button or axis corresponds to what XML input ID.
               </p>
               <ul className="space-y-2 list-disc pl-4 text-[11px] text-[#94a3b8]">
                 <li>
-                  <strong className="text-white">Live Controller Detection:</strong> Connect any USB joystick, throttle, or gamepad. The inspector uses the HTML5 Gamepad API to monitor live button presses and deflection axes in real time.
+                  <strong className="text-white">Browser Slot vs. XML Target Pairing:</strong> Browsers enumerate USB controllers by HID/wake-up order (<code className="text-[#00f0ff]">Browser Slot #0, #1…</code>), which often differs from Star Citizen&apos;s DirectInput order (<code className="text-[#00f0ff]">js1, js2…</code>). Distinct peripherals auto-pair by VID/PID or name, while identical dual sticks can be paired with one click via <strong>Identify / Press Button</strong>.
                 </li>
                 <li>
                   <strong className="text-white">1-Based Button Mapping:</strong> DirectInput internal indices start at 0, while Star Citizen uses 1-based indices (<code className="text-[#00f0ff]">js1_button1</code> is DirectInput button 0). The inspector handles this translation automatically so you always see the exact game code.

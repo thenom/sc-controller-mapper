@@ -372,11 +372,11 @@ ${JSON.stringify(generatedHardwareJSON, null, 2)}
               <h2 className="text-lg font-black tracking-wider text-white flex items-center gap-2">
                 HARDWARE STUDIO • DEVICE CONFIGURATION GENERATOR
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#00f0ff]/20 text-[#00f0ff] border border-[#00f0ff]/40">
-                  NEW HARDWARE
+                  SINGLE DEVICE &lt;OPTIONS&gt;
                 </span>
               </h2>
               <p className="text-xs text-[#94a3b8] font-mono">
-                Generate CryEngine &lt;options&gt; blocks, presets, and community definitions for new HOTAS/HOSAS/Pedals hardware.
+                Add or edit a controller&apos;s XML &lt;options&gt; block (device name, GUID, axis inversions) in your active profile, or generate a starter XML for new hardware.
               </p>
             </div>
           </div>
@@ -411,10 +411,11 @@ ${JSON.stringify(generatedHardwareJSON, null, 2)}
               ) : (
                 <div className="space-y-1.5 max-h-40 overflow-y-auto">
                   <p className="text-[10px] text-[#94a3b8] mb-1.5">
-                    Press any button on a controller to identify it below:
+                    Press any button on a stick to identify it, then adopt its name and USB GUID. Browser slot numbers do not set your in-game <code className="text-[#00f0ff]">jsX</code> slot—choose that below.
                   </p>
                   {detectedGamepads.map((pad, idx) => {
                     const isActive = lastActiveGamepadIdx === idx;
+                    const slotIdx = pad.index ?? idx;
                     return (
                       <div
                         key={idx}
@@ -430,7 +431,7 @@ ${JSON.stringify(generatedHardwareJSON, null, 2)}
                               <span className="inline-block w-2 h-2 rounded-full bg-[#00f0ff] animate-pulse shrink-0" />
                             )}
                             <span className="font-bold text-white font-mono text-[11px]">
-                              js{idx + 1} — {pad.id.split('(')[0].trim()}
+                              Browser Slot #{slotIdx} — {pad.id.split('(')[0].trim()}
                             </span>
                           </div>
                           <div className="text-[10px] text-[#94a3b8] font-mono mt-0.5">
@@ -457,7 +458,7 @@ ${JSON.stringify(generatedHardwareJSON, null, 2)}
             <div className="glass-panel p-3.5 border border-[#2d415f] space-y-3">
               <label className="font-semibold text-white flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-[#ffb700]" />
-                Select Hardware Preset Template:
+                Device Hardware Template (Specs &amp; Inversions):
               </label>
               <select
                 value={selectedTemplate}
@@ -483,21 +484,23 @@ ${JSON.stringify(generatedHardwareJSON, null, 2)}
                   />
                 </div>
                 <div>
-                  <label className="text-[#94a3b8] font-mono text-[10px] block mb-1">Logical Instance</label>
+                  <label className="text-[#94a3b8] font-mono text-[10px] block mb-1" title="Matches Star Citizen's 1-based stick slot (1:, 2:, 3: in-game) and jsX_ binding prefix">
+                    Star Citizen Slot (XML jsX)
+                  </label>
                   <select
                     value={instance}
                     onChange={(e) => setInstance(Number(e.target.value))}
                     className="w-full bg-[#090d15] border border-[#2d415f] rounded px-2 py-1.5 text-white font-mono text-xs focus:border-[#00f0ff] focus:outline-none"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-                      <option key={i} value={i}>js{i} (Joystick #{i})</option>
+                      <option key={i} value={i}>js{i} (In-Game Joystick {i} / {i}:)</option>
                     ))}
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="text-[#94a3b8] font-mono text-[10px] block mb-1">Product String (DirectInput Name)</label>
+                <label className="text-[#94a3b8] font-mono text-[10px] block mb-1">Device Name (Star Citizen XML Product)</label>
                 <input
                   type="text"
                   value={productName}
@@ -507,7 +510,7 @@ ${JSON.stringify(generatedHardwareJSON, null, 2)}
               </div>
 
               <div>
-                <label className="text-[#94a3b8] font-mono text-[10px] block mb-1">Product GUID (DirectInput Hardware ID)</label>
+                <label className="text-[#94a3b8] font-mono text-[10px] block mb-1">DirectInput Product GUID (Optional — from XML)</label>
                 <input
                   type="text"
                   value={guid}
