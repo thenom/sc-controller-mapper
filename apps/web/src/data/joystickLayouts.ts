@@ -1,0 +1,795 @@
+import type { VidPid } from '../utils/devicePairing';
+
+export type JoystickLayoutId =
+  | 'vkb-gladiator-evo-r'
+  | 'vkb-gladiator-evo-l'
+  | 'vkb-gladiator-evo-omni'
+  | 'warthog-stick'
+  | 'warthog-throttle'
+  | 'saitek-rudder-pedals';
+
+export type ControlVisualType =
+  | 'button'
+  | 'trigger'
+  | 'hat4'
+  | 'hat8'
+  | 'axis'
+  | 'toggle'
+  | 'encoder'
+  | 'switch-bank';
+
+export type CalloutRail = 'left' | 'right' | 'bottom';
+
+export interface ControlInputSlot {
+  /** Short human label inside the callout card (e.g. 'Stage 1', 'Up', 'Push', 'Pitch (Y)') */
+  label: string;
+  /** Compact direction/badge tag (e.g. 'S1', '↑', '→', '↓', '←', 'PUSH', 'FWD', 'AFT') */
+  shortTag?: string;
+  /**
+   * Normalized Star Citizen hardwareKey tokens (lowercase, without jsX_ prefix)
+   * that map to this physical control slot.
+   * Examples: ['button1'], ['hat1_up'], ['y', 'pitch']
+   */
+  matchKeys: string[];
+  /** Primary display code shown when unbound (e.g. 'button1', 'hat1_up', 'rotz') */
+  primaryCode: string;
+}
+
+export interface ControlCallout {
+  id: string;
+  title: string;
+  subtitle?: string;
+  controlType: ControlVisualType;
+  /** Exact percentage coordinates (0-100) on the hardware device image */
+  anchor: { x: number; y: number };
+  /** Perimeter rail where the callout card renders */
+  rail: CalloutRail;
+  /** Display order within its rail */
+  order: number;
+  slots: ControlInputSlot[];
+}
+
+export interface JoystickVisualTemplate {
+  id: JoystickLayoutId;
+  name: string;
+  shortName: string;
+  manufacturer: string;
+  category: 'flight-stick' | 'omni-throttle' | 'throttle' | 'pedals';
+  description: string;
+  imageUrl: string;
+  imageAspectRatio: '1 / 1' | '4 / 3';
+  /** Known USB VID:PID pairs (lowercase 4-hex) for automatic hardware detection */
+  vidPids: Array<{ vid: string; pid: string }>;
+  /** Priority-ordered regex patterns matched against normalized product names */
+  namePatterns: RegExp[];
+  controls: ControlCallout[];
+}
+
+export interface DeviceTemplateMatch {
+  template: JoystickVisualTemplate;
+  matchReason: 'name' | 'vidpid';
+}
+
+/**
+ * Helper to create VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) controls
+ * for Right, Left (mirrored), and Omni-Throttle (OTA Left) variants.
+ */
+function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout[] {
+  const isLeft = variant === 'left';
+  const isOmni = variant === 'omni';
+  const sidePrefix = variant === 'right' ? 'R' : 'L';
+
+  // Mirror X coordinates horizontally for the Left SCG image (exact horizontal mirror of Right)
+  const mx = (x: number) => (isLeft ? Math.round((100 - x) * 10) / 10 : x);
+
+  // Rail assignment swaps for mirrored Left stick so lines never cross the grip
+  const gripLeftRail: CalloutRail = isLeft ? 'right' : 'left';
+  const gripRightRail: CalloutRail = isLeft ? 'left' : 'right';
+
+  // Exact grid-measured anchor coordinates on each rendered hardware image
+  const anchors = isOmni
+    ? {
+        hatA1: { x: 61.5, y: 22 },
+        hatA4: { x: 61.5, y: 13.5 },
+        hatA3: { x: 66.5, y: 16.5 },
+        btnA2: { x: 68.5, y: 23.5 },
+        btnB1: { x: 56, y: 18 },
+        rapidTrigger: { x: 62.5, y: 32 },
+        mainTrigger: { x: 69, y: 34 },
+        hatC1: { x: 56, y: 34.5 },
+        btnD1: { x: 52, y: 38.5 },
+        gimbalAxes: { x: 49.5, y: 48.5 },
+        baseButtons: { x: 28.5, y: 71.5 },
+        baseSw1: { x: 36.5, y: 74 },
+        baseT1: { x: 41, y: 76 },
+        baseEn1: { x: 44.5, y: 77.5 }
+      }
+    : {
+        hatA1: { x: mx(43), y: 16 },
+        hatA4: { x: mx(50), y: 15 },
+        hatA3: { x: mx(51), y: 22.5 },
+        btnA2: { x: mx(44.5), y: 22.5 },
+        btnB1: { x: mx(53.5), y: 19 },
+        rapidTrigger: { x: mx(34.5), y: 26.5 },
+        mainTrigger: { x: mx(39.5), y: 30 },
+        hatC1: { x: mx(43.5), y: 36.5 },
+        btnD1: { x: mx(47.5), y: 52.5 },
+        gimbalAxes: { x: 50, y: 65 },
+        baseButtons: { x: mx(38.5), y: 76 },
+        baseSw1: { x: mx(60.5), y: 81 },
+        baseT1: { x: mx(66), y: 78.5 },
+        baseEn1: { x: mx(71.5), y: 76 }
+      };
+
+  // For Omni-Throttle, the grip tilts toward the right side of the frame
+  const leftSide: CalloutRail = isOmni ? 'left' : gripLeftRail;
+  const rightSide: CalloutRail = isOmni ? 'right' : gripRightRail;
+
+  return [
+    {
+      id: 'hat_a1',
+      title: `8-Way Hat / Ministick ${sidePrefix}-A1`,
+      subtitle: 'POV Hat 1 & Analog',
+      controlType: 'hat8',
+      anchor: anchors.hatA1,
+      rail: isOmni ? 'left' : rightSide,
+      order: 1,
+      slots: [
+        { label: 'Up', shortTag: '↑', matchKeys: ['hat1_up'], primaryCode: 'hat1_up' },
+        { label: 'Right', shortTag: '→', matchKeys: ['hat1_right'], primaryCode: 'hat1_right' },
+        { label: 'Down', shortTag: '↓', matchKeys: ['hat1_down'], primaryCode: 'hat1_down' },
+        { label: 'Left', shortTag: '←', matchKeys: ['hat1_left'], primaryCode: 'hat1_left' },
+        { label: 'Push', shortTag: 'B30', matchKeys: ['button30'], primaryCode: 'button30' },
+        { label: 'Analog X', shortTag: 'RX', matchKeys: ['rotx'], primaryCode: 'rotx' },
+        { label: 'Analog Y', shortTag: 'RY', matchKeys: ['roty'], primaryCode: 'roty' }
+      ]
+    },
+    {
+      id: 'hat_a4',
+      title: `4-Way Hat ${sidePrefix}-A4`,
+      subtitle: 'Upper Head (B11–B15)',
+      controlType: 'hat4',
+      anchor: anchors.hatA4,
+      rail: rightSide,
+      order: isOmni ? 1 : 2,
+      slots: [
+        { label: 'Up', shortTag: '↑', matchKeys: ['button11'], primaryCode: 'button11' },
+        { label: 'Right', shortTag: '→', matchKeys: ['button12'], primaryCode: 'button12' },
+        { label: 'Down', shortTag: '↓', matchKeys: ['button13'], primaryCode: 'button13' },
+        { label: 'Left', shortTag: '←', matchKeys: ['button14'], primaryCode: 'button14' },
+        { label: 'Push', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' }
+      ]
+    },
+    {
+      id: 'hat_a3',
+      title: `4-Way Hat ${sidePrefix}-A3`,
+      subtitle: 'Middle Head (B6–B10)',
+      controlType: 'hat4',
+      anchor: anchors.hatA3,
+      rail: rightSide,
+      order: isOmni ? 2 : 3,
+      slots: [
+        { label: 'Up', shortTag: '↑', matchKeys: ['button6'], primaryCode: 'button6' },
+        { label: 'Right', shortTag: '→', matchKeys: ['button7'], primaryCode: 'button7' },
+        { label: 'Down', shortTag: '↓', matchKeys: ['button8'], primaryCode: 'button8' },
+        { label: 'Left', shortTag: '←', matchKeys: ['button9'], primaryCode: 'button9' },
+        { label: 'Push', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' }
+      ]
+    },
+    {
+      id: 'btn_b1',
+      title: `Side Index Button ${sidePrefix}-B1`,
+      subtitle: 'Button 5',
+      controlType: 'button',
+      anchor: anchors.btnB1,
+      rail: isOmni ? 'left' : rightSide,
+      order: isOmni ? 2 : 4,
+      slots: [{ label: 'Press', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' }]
+    },
+    {
+      id: 'btn_a2',
+      title: `Red Button ${sidePrefix}-A2`,
+      subtitle: 'Button 3',
+      controlType: 'button',
+      anchor: anchors.btnA2,
+      rail: isOmni ? 'right' : leftSide,
+      order: isOmni ? 3 : 1,
+      slots: [{ label: 'Press', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' }]
+    },
+    {
+      id: 'rapid_trigger',
+      title: `Rapid-Fire Trigger ${sidePrefix}`,
+      subtitle: 'Buttons 21–22',
+      controlType: 'trigger',
+      anchor: anchors.rapidTrigger,
+      rail: isOmni ? 'right' : leftSide,
+      order: isOmni ? 4 : 2,
+      slots: [
+        { label: 'Push Up', shortTag: 'B21', matchKeys: ['button21'], primaryCode: 'button21' },
+        { label: 'Pull Down', shortTag: 'B22', matchKeys: ['button22'], primaryCode: 'button22' }
+      ]
+    },
+    {
+      id: 'main_trigger',
+      title: `Main Trigger ${sidePrefix}`,
+      subtitle: 'Dual-Stage (B1–B2)',
+      controlType: 'trigger',
+      anchor: anchors.mainTrigger,
+      rail: isOmni ? 'right' : leftSide,
+      order: isOmni ? 5 : 3,
+      slots: [
+        { label: 'Stage 1', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+        { label: 'Stage 2', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' }
+      ]
+    },
+    {
+      id: 'hat_c1',
+      title: `4-Way Thumb Hat ${sidePrefix}-C1`,
+      subtitle: 'Side Thumb (B16–B20)',
+      controlType: 'hat4',
+      anchor: anchors.hatC1,
+      rail: leftSide,
+      order: isOmni ? 3 : 4,
+      slots: [
+        { label: 'Up', shortTag: '↑', matchKeys: ['button16'], primaryCode: 'button16' },
+        { label: 'Right', shortTag: '→', matchKeys: ['button17'], primaryCode: 'button17' },
+        { label: 'Down', shortTag: '↓', matchKeys: ['button18'], primaryCode: 'button18' },
+        { label: 'Left', shortTag: '←', matchKeys: ['button19'], primaryCode: 'button19' },
+        { label: 'Push', shortTag: 'B20', matchKeys: ['button20'], primaryCode: 'button20' }
+      ]
+    },
+    {
+      id: 'btn_d1',
+      title: `Pinkie Button ${sidePrefix}-D1`,
+      subtitle: 'Button 4',
+      controlType: 'button',
+      anchor: anchors.btnD1,
+      rail: leftSide,
+      order: isOmni ? 4 : 5,
+      slots: [{ label: 'Press', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' }]
+    },
+    {
+      id: 'stick_axes',
+      title: isOmni ? 'OTA 6DOF Strafe Axes' : 'Main Gimbal Axes',
+      subtitle: isOmni ? 'X / Y / Twist Z' : 'Pitch / Roll / Twist',
+      controlType: 'axis',
+      anchor: anchors.gimbalAxes,
+      rail: isOmni ? 'left' : rightSide,
+      order: 5,
+      slots: [
+        { label: 'X Axis (Roll / Lat)', shortTag: 'X', matchKeys: ['x', 'roll'], primaryCode: 'x' },
+        { label: 'Y Axis (Pitch / Fwd)', shortTag: 'Y', matchKeys: ['y', 'pitch'], primaryCode: 'y' },
+        { label: 'Z Twist (Yaw / Vert)', shortTag: 'Z', matchKeys: ['rotz', 'z', 'yaw'], primaryCode: 'rotz' }
+      ]
+    },
+    {
+      id: 'base_buttons',
+      title: 'Base Buttons (F1 / F2 / F3)',
+      subtitle: 'Buttons 27–29',
+      controlType: 'switch-bank',
+      anchor: anchors.baseButtons,
+      rail: 'bottom',
+      order: 1,
+      slots: [
+        { label: 'F1', shortTag: 'B27', matchKeys: ['button27'], primaryCode: 'button27' },
+        { label: 'F2', shortTag: 'B28', matchKeys: ['button28'], primaryCode: 'button28' },
+        { label: 'F3', shortTag: 'B29', matchKeys: ['button29'], primaryCode: 'button29' }
+      ]
+    },
+    {
+      id: 'base_sw1',
+      title: 'Base Switch SW1',
+      subtitle: 'Buttons 25–26',
+      controlType: 'toggle',
+      anchor: anchors.baseSw1,
+      rail: 'bottom',
+      order: 2,
+      slots: [
+        { label: 'SW1 Up', shortTag: 'B25', matchKeys: ['button25'], primaryCode: 'button25' },
+        { label: 'SW1 Down', shortTag: 'B26', matchKeys: ['button26'], primaryCode: 'button26' }
+      ]
+    },
+    {
+      id: 'base_t1',
+      title: 'Base Throttle Wheel T1',
+      subtitle: 'Slider Axis',
+      controlType: 'axis',
+      anchor: anchors.baseT1,
+      rail: 'bottom',
+      order: 3,
+      slots: [
+        { label: 'Throttle Slider', shortTag: 'SL1', matchKeys: ['slider1', 'throttle'], primaryCode: 'slider1' }
+      ]
+    },
+    {
+      id: 'base_en1',
+      title: 'Base Encoder EN1',
+      subtitle: 'Buttons 23–24',
+      controlType: 'encoder',
+      anchor: anchors.baseEn1,
+      rail: 'bottom',
+      order: 4,
+      slots: [
+        { label: 'Scroll Up', shortTag: 'B23', matchKeys: ['button23'], primaryCode: 'button23' },
+        { label: 'Scroll Down', shortTag: 'B24', matchKeys: ['button24'], primaryCode: 'button24' }
+      ]
+    }
+  ];
+}
+
+export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
+  // NOTE: Omni-Throttle is checked BEFORE standard Left stick because both share VID 231D / PID 0201
+  {
+    id: 'vkb-gladiator-evo-omni',
+    name: 'VKB Gladiator NXT EVO Omni-Throttle (OTA)',
+    shortName: 'VKB EVO Omni (OTA)',
+    manufacturer: 'VKB',
+    category: 'omni-throttle',
+    description: 'Left-hand Space Combat Grip mounted on the 45° angled Omni-Throttle Adapter for 6DOF strafe control.',
+    imageUrl: '/images/hardware/vkb-gladiator-evo-omni.jpg',
+    imageAspectRatio: '1 / 1',
+    vidPids: [],
+    namePatterns: [
+      /vkb.*gladiator.*(omni|ota)/i,
+      /gladiator.*evo.*(omni|ota)/i,
+      /vkb.*omni[\s-]*throttle/i,
+      /omni[\s-]*throttle.*vkb/i
+    ],
+    controls: buildVkbEvoControls('omni')
+  },
+  {
+    id: 'vkb-gladiator-evo-r',
+    name: 'VKB Gladiator NXT EVO (Right SCG)',
+    shortName: 'VKB EVO Right',
+    manufacturer: 'VKB',
+    category: 'flight-stick',
+    description: 'Right-hand VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) with 3x 4-way hats, 8-way ministick, dual triggers, and base encoders.',
+    imageUrl: '/images/hardware/vkb-gladiator-evo-r.jpg',
+    imageAspectRatio: '1 / 1',
+    vidPids: [{ vid: '231d', pid: '0200' }],
+    namePatterns: [
+      /vkb.*gladiator.*\b(r|right)\b/i,
+      /gladiator.*(nxt|evo).*\b(r|right)\b/i,
+      /vkb.*scg.*\b(r|right)\b/i
+    ],
+    controls: buildVkbEvoControls('right')
+  },
+  {
+    id: 'vkb-gladiator-evo-l',
+    name: 'VKB Gladiator NXT EVO (Left SCG)',
+    shortName: 'VKB EVO Left',
+    manufacturer: 'VKB',
+    category: 'flight-stick',
+    description: 'Left-hand VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) upright HOSAS grip.',
+    imageUrl: '/images/hardware/vkb-gladiator-evo-l.jpg',
+    imageAspectRatio: '1 / 1',
+    vidPids: [{ vid: '231d', pid: '0201' }],
+    namePatterns: [
+      /vkb.*gladiator.*\b(l|left)\b/i,
+      /gladiator.*(nxt|evo).*\b(l|left)\b/i,
+      /vkb.*scg.*\b(l|left)\b/i
+    ],
+    controls: buildVkbEvoControls('left')
+  },
+  {
+    id: 'warthog-stick',
+    name: 'Thrustmaster HOTAS Warthog Flight Stick',
+    shortName: 'Warthog Stick',
+    manufacturer: 'Thrustmaster',
+    category: 'flight-stick',
+    description: 'All-metal A-10C replica flight stick with dual-stage trigger, Trim POV hat, TMS, DMS, CMS, Weapon Release, Master Mode, and Pinkie Paddle.',
+    imageUrl: '/images/hardware/warthog-stick.jpg',
+    imageAspectRatio: '1 / 1',
+    vidPids: [{ vid: '044f', pid: '0402' }],
+    namePatterns: [
+      /joystick.*warthog/i,
+      /warthog.*(joystick|stick|flight\s*stick)/i,
+      /thrustmaster.*warthog.*stick/i
+    ],
+    controls: [
+      {
+        id: 'trim_hat',
+        title: 'Trim Hat (H1)',
+        subtitle: '8-Way POV Hat 1',
+        controlType: 'hat8',
+        anchor: { x: 47, y: 13 },
+        rail: 'left',
+        order: 1,
+        slots: [
+          { label: 'Up', shortTag: '↑', matchKeys: ['hat1_up'], primaryCode: 'hat1_up' },
+          { label: 'Right', shortTag: '→', matchKeys: ['hat1_right'], primaryCode: 'hat1_right' },
+          { label: 'Down', shortTag: '↓', matchKeys: ['hat1_down'], primaryCode: 'hat1_down' },
+          { label: 'Left', shortTag: '←', matchKeys: ['hat1_left'], primaryCode: 'hat1_left' }
+        ]
+      },
+      {
+        id: 'dms_hat',
+        title: 'DMS Hat (H3)',
+        subtitle: 'Data Mgmt (B11–B14)',
+        controlType: 'hat4',
+        anchor: { x: 46, y: 20 },
+        rail: 'left',
+        order: 2,
+        slots: [
+          { label: 'Up', shortTag: 'B11', matchKeys: ['button11'], primaryCode: 'button11' },
+          { label: 'Right', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' },
+          { label: 'Down', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' },
+          { label: 'Left', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' }
+        ]
+      },
+      {
+        id: 'cms_hat',
+        title: 'CMS Hat (H4)',
+        subtitle: 'Countermeasures (B15–B19)',
+        controlType: 'hat4',
+        anchor: { x: 43, y: 33 },
+        rail: 'left',
+        order: 3,
+        slots: [
+          { label: 'Forward / Up', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' },
+          { label: 'Right', shortTag: 'B16', matchKeys: ['button16'], primaryCode: 'button16' },
+          { label: 'Aft / Down', shortTag: 'B17', matchKeys: ['button17'], primaryCode: 'button17' },
+          { label: 'Left', shortTag: 'B18', matchKeys: ['button18'], primaryCode: 'button18' },
+          { label: 'Push', shortTag: 'B19', matchKeys: ['button19'], primaryCode: 'button19' }
+        ]
+      },
+      {
+        id: 'weapon_release',
+        title: 'Weapon Release (S2)',
+        subtitle: 'Red Top Button (B2)',
+        controlType: 'button',
+        anchor: { x: 52, y: 10 },
+        rail: 'right',
+        order: 1,
+        slots: [{ label: 'Press', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' }]
+      },
+      {
+        id: 'tms_hat',
+        title: 'TMS Hat (H2)',
+        subtitle: 'Target Mgmt (B7–B10)',
+        controlType: 'hat4',
+        anchor: { x: 54.5, y: 13.5 },
+        rail: 'right',
+        order: 2,
+        slots: [
+          { label: 'Up', shortTag: 'B7', matchKeys: ['button7'], primaryCode: 'button7' },
+          { label: 'Right', shortTag: 'B8', matchKeys: ['button8'], primaryCode: 'button8' },
+          { label: 'Down', shortTag: 'B9', matchKeys: ['button9'], primaryCode: 'button9' },
+          { label: 'Left', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' }
+        ]
+      },
+      {
+        id: 'master_mode',
+        title: 'Master Mode Button (S1)',
+        subtitle: 'Side Index Red (B5)',
+        controlType: 'button',
+        anchor: { x: 66.5, y: 20.5 },
+        rail: 'right',
+        order: 3,
+        slots: [{ label: 'Press', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' }]
+      },
+      {
+        id: 'warthog_trigger',
+        title: 'Dual-Stage Trigger (TG1 / TG2)',
+        subtitle: 'Buttons 1 & 6',
+        controlType: 'trigger',
+        anchor: { x: 59.5, y: 27.5 },
+        rail: 'right',
+        order: 4,
+        slots: [
+          { label: 'Stage 1 (TG1)', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+          { label: 'Stage 2 (TG2)', shortTag: 'B6', matchKeys: ['button6'], primaryCode: 'button6' }
+        ]
+      },
+      {
+        id: 'pinkie_controls',
+        title: 'Pinkie Button (S3) & Paddle (S4)',
+        subtitle: 'Buttons 3 & 4',
+        controlType: 'button',
+        anchor: { x: 60, y: 44 },
+        rail: 'right',
+        order: 5,
+        slots: [
+          { label: 'NWS / Pinkie Push (S3)', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' },
+          { label: 'Pinkie Paddle Lever (S4)', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' }
+        ]
+      },
+      {
+        id: 'warthog_axes',
+        title: 'Flight Gimbal Axes',
+        subtitle: 'Pitch (Y) & Roll / Yaw (X)',
+        controlType: 'axis',
+        anchor: { x: 50, y: 65 },
+        rail: 'bottom',
+        order: 1,
+        slots: [
+          { label: 'X Axis (Roll / Yaw)', shortTag: 'X', matchKeys: ['x', 'roll', 'yaw'], primaryCode: 'x' },
+          { label: 'Y Axis (Pitch)', shortTag: 'Y', matchKeys: ['y', 'pitch'], primaryCode: 'y' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'warthog-throttle',
+    name: 'Thrustmaster HOTAS Warthog Dual Throttle',
+    shortName: 'Warthog Throttle',
+    manufacturer: 'Thrustmaster',
+    category: 'throttle',
+    description: 'Split dual metal throttle quadrant with Slew Control, Coolie POV, MIC switch, Speedbrake, Boat Switch, China Hat, and A-10C base toggle panel.',
+    imageUrl: '/images/hardware/warthog-throttle.jpg',
+    imageAspectRatio: '4 / 3',
+    vidPids: [{ vid: '044f', pid: '0404' }],
+    namePatterns: [
+      /throttle.*warthog/i,
+      /warthog.*throttle/i,
+      /thrustmaster.*warthog.*throttle/i
+    ],
+    controls: [
+      {
+        id: 'throttle_axes',
+        title: 'Dual Throttle Levers & Friction',
+        subtitle: 'Z / RotZ / Slider1',
+        controlType: 'axis',
+        anchor: { x: 32, y: 26 },
+        rail: 'left',
+        order: 1,
+        slots: [
+          { label: 'Right Throttle', shortTag: 'Z', matchKeys: ['z', 'throttle'], primaryCode: 'z' },
+          { label: 'Left Throttle', shortTag: 'RZ', matchKeys: ['rotz'], primaryCode: 'rotz' },
+          { label: 'Friction Slider', shortTag: 'SL1', matchKeys: ['slider1', 'slider2'], primaryCode: 'slider1' }
+        ]
+      },
+      {
+        id: 'pinky_switch',
+        title: 'Pinky Switch (PS)',
+        subtitle: 'Left Grip Outer (B13–B14)',
+        controlType: 'toggle',
+        anchor: { x: 21, y: 35 },
+        rail: 'left',
+        order: 2,
+        slots: [
+          { label: 'Forward', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' },
+          { label: 'Aft', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' }
+        ]
+      },
+      {
+        id: 'left_throttle_btn',
+        title: 'Left Throttle Button (LTB)',
+        subtitle: 'Red Thumb Button (B15)',
+        controlType: 'button',
+        anchor: { x: 39, y: 45 },
+        rail: 'left',
+        order: 3,
+        slots: [{ label: 'Press', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' }]
+      },
+      {
+        id: 'slew_mic',
+        title: 'Slew Control & MIC Switch',
+        subtitle: 'B1–B6 & Mini-Stick X/Y',
+        controlType: 'hat4',
+        anchor: { x: 47, y: 42 },
+        rail: 'left',
+        order: 4,
+        slots: [
+          { label: 'Slew Push (SC)', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+          { label: 'Slew X / Y Axes', shortTag: 'X/Y', matchKeys: ['x', 'y'], primaryCode: 'x' },
+          { label: 'MIC Push', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' },
+          { label: 'MIC Up / Fwd', shortTag: 'B3/4', matchKeys: ['button3', 'button4'], primaryCode: 'button3' },
+          { label: 'MIC Down / Aft', shortTag: 'B5/6', matchKeys: ['button5', 'button6'], primaryCode: 'button5' }
+        ]
+      },
+      {
+        id: 'coolie_hat',
+        title: 'Coolie Switch (CS)',
+        subtitle: '4-Way POV Hat 1',
+        controlType: 'hat4',
+        anchor: { x: 50, y: 26 },
+        rail: 'right',
+        order: 1,
+        slots: [
+          { label: 'Up', shortTag: '↑', matchKeys: ['hat1_up'], primaryCode: 'hat1_up' },
+          { label: 'Right', shortTag: '→', matchKeys: ['hat1_right'], primaryCode: 'hat1_right' },
+          { label: 'Down', shortTag: '↓', matchKeys: ['hat1_down'], primaryCode: 'hat1_down' },
+          { label: 'Left', shortTag: '←', matchKeys: ['hat1_left'], primaryCode: 'hat1_left' }
+        ]
+      },
+      {
+        id: 'speedbrake',
+        title: 'Speedbrake Switch (SPD)',
+        subtitle: 'Buttons 7–8',
+        controlType: 'toggle',
+        anchor: { x: 47.5, y: 32 },
+        rail: 'right',
+        order: 2,
+        slots: [
+          { label: 'Forward (Hold)', shortTag: 'B7', matchKeys: ['button7'], primaryCode: 'button7' },
+          { label: 'Aft (Momentary)', shortTag: 'B8', matchKeys: ['button8'], primaryCode: 'button8' }
+        ]
+      },
+      {
+        id: 'china_boat',
+        title: 'Boat Switch & China Hat',
+        subtitle: 'Buttons 9–12',
+        controlType: 'toggle',
+        anchor: { x: 50.5, y: 34.5 },
+        rail: 'right',
+        order: 3,
+        slots: [
+          { label: 'Boat Forward', shortTag: 'B9', matchKeys: ['button9'], primaryCode: 'button9' },
+          { label: 'Boat Aft', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' },
+          { label: 'China Hat Fwd', shortTag: 'B11', matchKeys: ['button11'], primaryCode: 'button11' },
+          { label: 'China Hat Aft', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' }
+        ]
+      },
+      {
+        id: 'panel_engine',
+        title: 'Engine Fuel & Ign Switches',
+        subtitle: 'Base Panel (B16–B19, B31–B32)',
+        controlType: 'switch-bank',
+        anchor: { x: 64, y: 41 },
+        rail: 'bottom',
+        order: 1,
+        slots: [
+          { label: 'Fuel Flow L / R', shortTag: 'B16/17', matchKeys: ['button16', 'button17'], primaryCode: 'button16' },
+          { label: 'Eng Ign L / R', shortTag: 'B18/19', matchKeys: ['button18', 'button19'], primaryCode: 'button18' },
+          { label: 'Eng Motor L / R', shortTag: 'B31/32', matchKeys: ['button31', 'button32'], primaryCode: 'button31' }
+        ]
+      },
+      {
+        id: 'panel_apu_lg',
+        title: 'APU, L/G Silence & Idle Detents',
+        subtitle: 'Base Panel (B20–B21, B29–B30)',
+        controlType: 'switch-bank',
+        anchor: { x: 56.5, y: 40 },
+        rail: 'bottom',
+        order: 2,
+        slots: [
+          { label: 'APU Start', shortTag: 'B20', matchKeys: ['button20'], primaryCode: 'button20' },
+          { label: 'L/G Warn Silence', shortTag: 'B21', matchKeys: ['button21'], primaryCode: 'button21' },
+          { label: 'Throttle Idle R / L', shortTag: 'B29/30', matchKeys: ['button29', 'button30'], primaryCode: 'button29' }
+        ]
+      },
+      {
+        id: 'panel_flaps',
+        title: 'Flaps Lever (UP / DN)',
+        subtitle: 'Buttons 22–23',
+        controlType: 'toggle',
+        anchor: { x: 56, y: 49 },
+        rail: 'bottom',
+        order: 3,
+        slots: [
+          { label: 'Flaps Up', shortTag: 'B22', matchKeys: ['button22'], primaryCode: 'button22' },
+          { label: 'Flaps Down', shortTag: 'B23', matchKeys: ['button23'], primaryCode: 'button23' }
+        ]
+      },
+      {
+        id: 'panel_autopilot',
+        title: 'EAC, RDR ALTM & Autopilot',
+        subtitle: 'Base Panel (B24–B28)',
+        controlType: 'switch-bank',
+        anchor: { x: 73, y: 47 },
+        rail: 'bottom',
+        order: 4,
+        slots: [
+          { label: 'EAC Arm', shortTag: 'B24', matchKeys: ['button24'], primaryCode: 'button24' },
+          { label: 'RDR ALTM', shortTag: 'B25', matchKeys: ['button25'], primaryCode: 'button25' },
+          { label: 'AP Engage', shortTag: 'B26', matchKeys: ['button26'], primaryCode: 'button26' },
+          { label: 'AP Path / Alt', shortTag: 'B27/28', matchKeys: ['button27', 'button28'], primaryCode: 'button27' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'saitek-rudder-pedals',
+    name: 'Saitek / Logitech G Pro Flight Rudder Pedals',
+    shortName: 'Saitek Rudder Pedals',
+    manufacturer: 'Saitek / Logitech',
+    category: 'pedals',
+    description: '3-axis flight rudder pedals with independent Left & Right proportional toe brakes and parallel sliding rudder rail.',
+    imageUrl: '/images/hardware/saitek-rudder-pedals.jpg',
+    imageAspectRatio: '4 / 3',
+    vidPids: [
+      { vid: '06a3', pid: '0763' },
+      { vid: '06a3', pid: '0764' }
+    ],
+    namePatterns: [
+      /saitek.*rudder/i,
+      /saitek.*pedal/i,
+      /pro\s*flight.*(combat\s*)?rudder\s*pedals/i,
+      /logitech.*rudder\s*pedals/i
+    ],
+    controls: [
+      {
+        id: 'left_toe_brake',
+        title: 'Left Toe Brake',
+        subtitle: 'X Axis (Differential Left)',
+        controlType: 'axis',
+        anchor: { x: 31, y: 34 },
+        rail: 'left',
+        order: 1,
+        slots: [
+          {
+            label: 'Left Pedal Press',
+            shortTag: 'X',
+            matchKeys: ['x', 'rotx', 'slider1'],
+            primaryCode: 'x'
+          }
+        ]
+      },
+      {
+        id: 'right_toe_brake',
+        title: 'Right Toe Brake',
+        subtitle: 'Y Axis (Differential Right)',
+        controlType: 'axis',
+        anchor: { x: 61, y: 20 },
+        rail: 'right',
+        order: 1,
+        slots: [
+          {
+            label: 'Right Pedal Press',
+            shortTag: 'Y',
+            matchKeys: ['y', 'roty', 'slider2'],
+            primaryCode: 'y'
+          }
+        ]
+      },
+      {
+        id: 'rudder_axis',
+        title: 'Rudder Slide Axis',
+        subtitle: 'RotZ / Z Axis (Left ↔ Right Slide)',
+        controlType: 'axis',
+        anchor: { x: 41, y: 67 },
+        rail: 'bottom',
+        order: 1,
+        slots: [
+          {
+            label: 'Main Rudder Slide',
+            shortTag: 'RZ',
+            matchKeys: ['rotz', 'z', 'yaw', 'roll'],
+            primaryCode: 'rotz'
+          }
+        ]
+      }
+    ]
+  }
+];
+
+export function getVisualTemplateById(id: JoystickLayoutId): JoystickVisualTemplate | undefined {
+  return JOYSTICK_VISUAL_TEMPLATES.find(t => t.id === id);
+}
+
+/**
+ * Matches a Star Citizen XML Joystick device (by productName/displayName or USB VID:PID)
+ * to one of the registered visual hardware chart templates.
+ */
+export function matchDeviceToVisualTemplate(device: {
+  productName?: string;
+  displayName?: string;
+  vidPid?: VidPid | null;
+}): DeviceTemplateMatch | null {
+  const candidates = [device.displayName, device.productName].filter(
+    (s): s is string => Boolean(s && s.trim())
+  );
+
+  // 1. Name pattern matching first (crucial for distinguishing VKB Left SCG vs VKB Left Omni-Throttle OTA)
+  for (const template of JOYSTICK_VISUAL_TEMPLATES) {
+    for (const candidate of candidates) {
+      if (template.namePatterns.some(rx => rx.test(candidate))) {
+        return { template, matchReason: 'name' };
+      }
+    }
+  }
+
+  // 2. USB VID:PID exact matching
+  if (device.vidPid) {
+    const vid = device.vidPid.vid.toLowerCase();
+    const pid = device.vidPid.pid.toLowerCase();
+    for (const template of JOYSTICK_VISUAL_TEMPLATES) {
+      if (template.vidPids.some(vp => vp.vid === vid && vp.pid === pid)) {
+        return { template, matchReason: 'vidpid' };
+      }
+    }
+  }
+
+  return null;
+}

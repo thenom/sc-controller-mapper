@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="warthog_hotas_saitek_pedals">
+  <CustomisationUIHeader label="WarthogHOTAS_SaitekPedals" description="Thrustmaster HOTAS Warthog + Saitek Pro Flight Rudder Pedals" image="">
+    <devices>
+      <keyboard instance="1"/>
+      <mouse instance="1"/>
+      <joystick instance="1"/>
+      <joystick instance="2"/>
+      <joystick instance="3"/>
+    </devices>
+  </CustomisationUIHeader>
+
+  <!-- Thrustmaster HOTAS Warthog Flight Stick (A-10C Replica) -->
+  <options type="joystick" instance="1" Product="Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}">
+    <invert axis="pitch" val="1"/>
+    <invert axis="roll" val="0"/>
+  </options>
+
+  <!-- Thrustmaster HOTAS Warthog Dual Throttle -->
+  <options type="joystick" instance="2" Product="Throttle - HOTAS Warthog {0404044F-0000-0000-0000-504944564944}">
+    <invert axis="throttle" val="1"/>
+    <invert axis="strafe_forward" val="1"/>
+  </options>
+
+  <!-- Saitek Pro Flight Rudder Pedals -->
+  <options type="joystick" instance="3" Product="Saitek Pro Flight Rudder Pedals {076306A3-0000-0000-0000-504944564944}">
+    <invert axis="yaw" val="0"/>
+  </options>
+
+  <options type="keyboard" instance="1"/>
+  <options type="mouse" instance="1"/>
+
+  <actionmap name="spaceship_movement">
+    <!-- Warthog Stick: Pitch & Roll -->
+    <action name="v_pitch">
+      <rebind input="js1_y"/>
+    </action>
+    <action name="v_roll">
+      <rebind input="js1_x"/>
+    </action>
+    <!-- Saitek Pedals: Rudder Yaw & Differential Toe Brakes -->
+    <action name="v_yaw">
+      <rebind input="js3_rotz"/>
+    </action>
+    <action name="v_space_brake">
+      <rebind input="js3_x"/>
+      <addbind input="js2_button8" activationMode="press"/>
+    </action>
+    <action name="v_boost">
+      <rebind input="js3_y"/>
+      <addbind input="js2_button7" activationMode="press"/>
+    </action>
+    <!-- Warthog Throttle: Main Throttle & Slew Strafe -->
+    <action name="v_strafe_forward">
+      <rebind input="js2_z"/>
+    </action>
+    <action name="v_speed_range_abs">
+      <rebind input="js2_slider1"/>
+    </action>
+    <action name="v_strafe_lateral">
+      <rebind input="js2_x"/>
+    </action>
+    <action name="v_strafe_vertical">
+      <rebind input="js2_y"/>
+    </action>
+    <action name="v_decoupled">
+      <rebind input="js2_button15" activationMode="press"/>
+    </action>
+    <action name="v_master_mode_cycle">
+      <rebind input="js1_button5" activationMode="press"/>
+    </action>
+    <action name="v_toggle_landing_system">
+      <rebind input="js2_button21" activationMode="press"/>
+    </action>
+    <action name="v_vtol_toggle">
+      <rebind input="js2_button22" activationMode="press"/>
+    </action>
+    <action name="v_lights_toggle">
+      <rebind input="js2_button13" activationMode="press"/>
+    </action>
+    <action name="v_flightready">
+      <rebind input="js2_button20" activationMode="press"/>
+    </action>
+    <action name="v_eject">
+      <rebind input="lalt+js1_button4" activationMode="hold"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_weapons">
+    <action name="v_attack_group1">
+      <rebind input="js1_button1" activationMode="press"/>
+    </action>
+    <action name="v_attack_group2">
+      <rebind input="js1_button6" activationMode="press"/>
+    </action>
+    <action name="v_weapon_gimbal_mode_cycle">
+      <rebind input="js1_button3" activationMode="press"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_missiles">
+    <action name="v_weapon_launch_missile">
+      <rebind input="js1_button2" activationMode="press"/>
+    </action>
+    <action name="v_weapon_arm_missile">
+      <rebind input="js1_button2" activationMode="hold"/>
+    </action>
+    <action name="v_weapon_cycle_missile_fwd">
+      <rebind input="js2_button11" activationMode="press"/>
+    </action>
+    <action name="v_weapon_cycle_missile_back">
+      <rebind input="js2_button12" activationMode="press"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_targeting">
+    <action name="v_target_lock_selected">
+      <rebind input="js1_button7" activationMode="press"/>
+    </action>
+    <action name="v_target_cycle_hostile_fwd">
+      <rebind input="js1_button8" activationMode="press"/>
+    </action>
+    <action name="v_target_unlock_selected">
+      <rebind input="js1_button9" activationMode="press"/>
+    </action>
+    <action name="v_target_cycle_all_fwd">
+      <rebind input="js1_button10" activationMode="press"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_defensive">
+    <action name="v_decoy_launch">
+      <rebind input="js1_button15" activationMode="press"/>
+    </action>
+    <action name="v_noise_launch">
+      <rebind input="js1_button17" activationMode="press"/>
+    </action>
+    <action name="v_shield_raise_level_forward">
+      <rebind input="js1_hat1_up" activationMode="press"/>
+    </action>
+    <action name="v_shield_raise_level_right">
+      <rebind input="js1_hat1_right" activationMode="press"/>
+    </action>
+    <action name="v_shield_raise_level_back">
+      <rebind input="js1_hat1_down" activationMode="press"/>
+    </action>
+    <action name="v_shield_raise_level_left">
+      <rebind input="js1_hat1_left" activationMode="press"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_power">
+    <action name="v_power_throttle_max">
+      <rebind input="js2_button16" activationMode="press"/>
+    </action>
+    <action name="v_power_toggle_thrusters">
+      <rebind input="js2_button18" activationMode="press"/>
+    </action>
+    <action name="v_power_toggle_weapons">
+      <rebind input="js2_button24" activationMode="press"/>
+    </action>
+    <action name="v_power_toggle_shields">
+      <rebind input="js2_button25" activationMode="press"/>
+    </action>
+    <action name="v_capacitor_assignment_weapon_inc">
+      <rebind input="js1_button11" activationMode="press"/>
+    </action>
+    <action name="v_capacitor_assignment_engine_inc">
+      <rebind input="js1_button14" activationMode="press"/>
+    </action>
+    <action name="v_capacitor_assignment_shield_inc">
+      <rebind input="js1_button12" activationMode="press"/>
+    </action>
+    <action name="v_capacitor_assignment_reset">
+      <rebind input="js1_button13" activationMode="press"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_radar">
+    <action name="v_invoke_ping">
+      <rebind input="js2_button1" activationMode="press"/>
+    </action>
+    <action name="v_toggle_scan_mode">
+      <rebind input="js2_button9" activationMode="press"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_quantum">
+    <action name="v_quantum_spool">
+      <rebind input="js2_button26" activationMode="press"/>
+    </action>
+    <action name="v_quantum_engage">
+      <rebind input="js2_button26" activationMode="hold"/>
+    </action>
+  </actionmap>
+
+  <actionmap name="spaceship_view">
+    <action name="v_view_cycle_fwd">
+      <rebind input="js2_hat1_up" activationMode="press"/>
+    </action>
+    <action name="v_view_freelook_mode">
+      <rebind input="js2_hat1_down" activationMode="press"/>
+    </action>
+  </actionmap>
+</ActionMaps>

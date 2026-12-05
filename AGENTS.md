@@ -10,6 +10,7 @@ This project is a high-performance web-based Keybinding Management Suite designe
 4. **Hardware Listening & Browser-to-XML Pairing**: HTML5 Gamepad API listener (`useGamepadListener.ts`, `useBrowserGamepads.ts`, `devicePairing.ts`) that auto-matches distinct peripherals by VID/PID or product name and provides one-click "Identify / Press Button" pairing for identical dual sticks—ensuring physical presses emit the correct XML `jsX_` prefix instead of assuming `gamepad.index + 1 === jsX`.
 5. **Native Go Extraction Daemon (`sc-daemon`)**: Direct Zip64 central directory streamer and CryEngine cipher decryptor to extract default bindings and localization strings directly from Star Citizen's 90GB+ `Data.p4k` archive without high RAM consumption.
 6. **WebMCP Browser AI Agent Integration (`useWebMCP.ts`)**: Exposes 9 structured, JSON-Schema-typed tools on `document.modelContext` / `navigator.modelContext` so browser-embedded AI agents can audit conflicts, search the 50-map catalog, find unused stick buttons, re-index `jsX_` devices, and modify bindings client-side without fragile DOM scraping.
+7. **Interactive Visual Joystick Binding Charts (`JoystickVisualMapModal.tsx`, `joystickLayouts.ts`, `visualChartBindings.ts`)**: Per-device visual hardware binding diagrams accessible from every card in `DeviceRack`, featuring dark-studio hardware renders with dynamically measured SVG leader lines pointing from physical buttons, triggers, hats, switches, and axes to color-coded Star Citizen bindings (Day-1 coverage: VKB Gladiator NXT EVO R/L/Omni OTA, Thrustmaster HOTAS Warthog Stick & Throttle, Saitek Pro Flight Rudder Pedals).
 
 Detailed specifications, mathematical formulas, and cipher routines are documented in [docs/ARCHITECTURE_BLUEPRINT.md](docs/ARCHITECTURE_BLUEPRINT.md).
 
@@ -35,6 +36,7 @@ sc-mapping/
 ├── sample-data/                  # Offline sample XML profiles and localization fixtures
 │   ├── dual_vkb_evo_hosas.xml    # Dual VKB Gladiator EVO profile (HOSAS)
 │   ├── hotas_t16000m.xml         # Thrustmaster T.16000M + TWCS profile
+│   ├── warthog_hotas_saitek_pedals.xml # Thrustmaster Warthog HOTAS + Saitek Rudder Pedals profile
 │   └── sample_global.ini         # Extracted localization tokens
 ├── packages/
 │   ├── shared-types/             # TypeScript AST interfaces, conflict models, hardware types
@@ -46,11 +48,11 @@ sc-mapping/
 ├── apps/
 │   └── web/                      # React 18 / Vite Web Application
 │       └── src/
-│           ├── components/       # DeviceRack.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
-│           ├── data/             # referralCodes.ts (community supporter referral pool)
+│           ├── components/       # DeviceRack.tsx, JoystickVisualMapModal.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
+│           ├── data/             # joystickLayouts.ts (extensible hardware visual chart registry), referralCodes.ts
 │           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
-│           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), gamepadHatDecoder.ts
-│           ├── public/           # guides.html (standalone guides & domain diagram), privacy.html, sitemap.xml
+│           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), visualChartBindings.ts, gamepadHatDecoder.ts
+│           ├── public/           # images/hardware/* (studio hardware renders), guides.html, privacy.html, sitemap.xml
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
 │   └── app-workflow.spec.ts      # Complete user journey tests (presets, matrix, modals, XML export)
