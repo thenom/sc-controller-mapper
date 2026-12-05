@@ -431,4 +431,50 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     await bridgePanel.getByRole('button', { name: /Run Tool/i }).click();
     await expect(page.getByTestId('webmcp-test-output')).toContainText('dual_vkb_evo_scm');
   });
+
+  test('opens interactive Visual Binding Map from Device Rack for VKB EVO, Warthog HOTAS, and Saitek Pedals', async ({ page }) => {
+    // 1. Open Visual Binding Map for default js1 (VKBsim Gladiator EVO R)
+    const openVkbBtn = page.getByTestId('open-visual-map-js1');
+    await expect(openVkbBtn).toBeVisible();
+    await expect(openVkbBtn).toContainText('VKB EVO Right');
+    await openVkbBtn.click();
+
+    const modal = page.getByTestId('joystick-visual-map-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText('VKBsim Gladiator EVO R — Visual Binding Chart');
+    await expect(modal.getByTestId('visual-callout-main_trigger')).toContainText('Primary Weapon Group 1');
+
+    // Toggle Mapped Only / All Controls
+    await modal.getByTestId('visual-map-toggle-unbound').click();
+    await expect(modal.getByTestId('visual-callout-base_buttons')).not.toBeVisible();
+    await modal.getByTestId('visual-map-toggle-unbound').click();
+    await expect(modal.getByTestId('visual-callout-base_buttons')).toBeVisible();
+
+    // Close modal
+    await modal.getByRole('button', { name: /Close Chart/i }).click();
+    await expect(modal).not.toBeVisible();
+
+    // 2. Load Warthog HOTAS + Saitek Pedals starter preset and verify all 3 visual maps
+    await page.getByRole('button', { name: /Warthog HOTAS \+ Saitek Pedals/i }).click();
+    await expect(page.getByText('Warthog HOTAS + Saitek Pedals').first()).toBeVisible();
+
+    await expect(page.getByTestId('open-visual-map-js1')).toContainText('Warthog Stick');
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('Warthog Throttle');
+    await expect(page.getByTestId('open-visual-map-js3')).toContainText('Saitek Rudder Pedals');
+
+    // Open Saitek Rudder Pedals visual chart and verify axes
+    await page.getByTestId('open-visual-map-js3').click();
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText('Saitek Pro Flight Rudder Pedals — Visual Binding Chart');
+    await expect(modal.getByTestId('visual-callout-left_toe_brake')).toContainText(/Space Brake/i);
+    await expect(modal.getByTestId('visual-callout-right_toe_brake')).toContainText(/Boost/i);
+    await expect(modal.getByTestId('visual-callout-rudder_axis')).toContainText(/Yaw/i);
+
+    // Switch layout manually inside modal to Warthog Throttle
+    await modal.getByTestId('visual-map-template-select').selectOption('warthog-throttle');
+    await expect(modal.locator('img[src="/images/hardware/warthog-throttle.jpg"]')).toBeVisible();
+
+    await modal.getByRole('button', { name: /Close Chart/i }).click();
+    await expect(modal).not.toBeVisible();
+  });
 });

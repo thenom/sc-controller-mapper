@@ -41,6 +41,8 @@ This document tracks optional items, future stage milestones, and deferred confi
   - Migrate from Tailwind v3 (`tailwind.config.js` + PostCSS) to Tailwind v4 CSS-first architecture (`@tailwindcss/vite` + `@theme` directive in `index.css`).
   - Migrate custom cockpit sci-fi colors (`#00f0ff`, `#ffb700`, `#0b111e`) and fonts into CSS `@theme` tokens.
   - Verify zero visual regressions across all cockpit HUD themes and modals.
+- [ ] **Visual Binding Chart — Additional Hardware Templates (Day-2+)**:
+  - Extend `apps/web/src/data/joystickLayouts.ts` and `apps/web/public/images/hardware/` beyond Day-1 coverage (VKB Gladiator NXT EVO R/L/Omni, Warthog Stick & Throttle, Saitek Pedals) to add VIRPIL Constellation Alpha / Alpha Prime, Thrustmaster T.16000M & TWCS, VKB STECS Throttle, WinWing Orion2, and Logitech X56.
 
 ---
 
