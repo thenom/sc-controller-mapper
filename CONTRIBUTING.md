@@ -184,11 +184,34 @@ npm run build
    ```bash
    git commit -am "chore(catalog): update action catalog and tokens for SC 4.x.x"
    ```
-3. Open a Pull Request on GitHub following the guidelines in Section 7.
+3. Open a Pull Request on GitHub following the guidelines in Section 8.
 
 ---
 
-## 6. Security & Secret Leak Prevention
+## 6. Onboarding New Visual Hardware Diagrams (`JoystickVisualMapModal`)
+
+Every device card in **Hardware Device Rack** includes a **Visual Binding Map** button powered by the extensible template registry in [`apps/web/src/data/joystickLayouts.ts`](apps/web/src/data/joystickLayouts.ts). To add support for a new joystick, throttle, rudder pedal set, or button box, follow this physically accurate onboarding workflow:
+
+1. **Use Real Hardware Photography (Never AI-Generated Hardware Images)**:
+   - Always use real hardware photography cutouts so physical button positions, switch styles, base consoles, and adapter geometry match the actual device on a pilot's desk.
+   - Check MIT-licensed [`EDRefCard` / `edrefcard2`](https://github.com/brammmers/edrefcard2) (`Reference sheets/*.odg` `Pictures/` or `Reference sheets/*.svg` embedded PNGs) first, or obtain a cleanly licensed/manufacturer-permitted hardware cutout.
+   - Document the source, license, and added filename in [`apps/web/public/images/hardware/ATTRIBUTION.md`](apps/web/public/images/hardware/ATTRIBUTION.md).
+2. **Use a Multi-Section Collage for Dense or Multi-Face Controllers**:
+   - If one camera angle hides rear/side grip buttons (e.g., dual throttles like Warthog Throttle or VKB STECS), combine an overview cutout of the main unit/base on top with a framed dark-inset close-up of the grip switch faces below into a single transparent `.png` (see `apps/web/public/images/hardware/warthog-throttle.png`).
+3. **Prepare a Clean Transparent `.png` Asset**:
+   - Save to `apps/web/public/images/hardware/<layout-id>.png` (~640–960px max dimension, ~4% transparent margin, transparent background).
+   - If converting a white-backdrop `.jpg`, use an exterior border-seeded flood-fill + edge de-fringe so interior white/grey switches stay intact and no white halo remains over `#080c14`.
+4. **Measure Exact Pin Coordinates & Verify DirectInput Mapping**:
+   - Overlay a temporary 5%/10% percentage grid locally over the final `.png` to read accurate `(anchor.x, anchor.y)` coordinates (`0–100%`) for every control.
+   - Assign `left`, `right`, and `bottom` rails so SVG leader lines radiate outward cleanly without crossing each other.
+   - Confirm exact DirectInput `buttonN`, `hat1_*`, and axis (`x`, `y`, `z`, `rotz`, `slider1`) mappings via `joy.cpl`, the app's **Hardware Device Inspector**, or verified manufacturer/EDRefCard reference charts.
+5. **Register the Layout & Verify**:
+   - Add the `JoystickVisualTemplate` entry to `JOYSTICK_VISUAL_TEMPLATES` in `apps/web/src/data/joystickLayouts.ts` with its exact `imageAspectRatio`, USB `vidPids`, and `namePatterns` (ordered most-specific first when variants share a VID/PID).
+   - Add unit tests in `apps/web/src/utils/__tests__/visualChartBindings.spec.ts` and `apps/web/src/components/__tests__/JoystickVisualMapModal.spec.tsx`, run `npm test && npm run build`, and visually inspect the rendered chart in `npm run dev` / `vite preview` at desktop resolution.
+
+---
+
+## 7. Security & Secret Leak Prevention
 
 - **Never** commit `.tfstate`, `*.tfvars`, or files with real Cloudflare account/zone IDs, API tokens, or private IP addresses.
 - Template files ending in `.example` (such as `terraform.tfvars.example` and `apps/web/.env.example`) are checked into git; actual local overrides remain strictly `.gitignored`.
@@ -196,7 +219,7 @@ npm run build
 
 ---
 
-## 7. Pull Request Process
+## 8. Pull Request Process
 
 1. Fork the repo and create your feature branch:
    ```bash
@@ -211,7 +234,7 @@ npm run build
 
 ---
 
-## 8. Community Contributor & Supporter Referral Pool
+## 9. Community Contributor & Supporter Referral Pool
 
 As a token of appreciation to everyone who helps make Star Citizen Keybinding Architect better, active contributors and project supporters are eligible to have their **Star Citizen Referral Code** added to the web suite's community randomizer pool!
 

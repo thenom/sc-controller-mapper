@@ -10,7 +10,7 @@ This project is a high-performance web-based Keybinding Management Suite designe
 4. **Hardware Listening & Browser-to-XML Pairing**: HTML5 Gamepad API listener (`useGamepadListener.ts`, `useBrowserGamepads.ts`, `devicePairing.ts`) that auto-matches distinct peripherals by VID/PID or product name and provides one-click "Identify / Press Button" pairing for identical dual sticks—ensuring physical presses emit the correct XML `jsX_` prefix instead of assuming `gamepad.index + 1 === jsX`.
 5. **Native Go Extraction Daemon (`sc-daemon`)**: Direct Zip64 central directory streamer and CryEngine cipher decryptor to extract default bindings and localization strings directly from Star Citizen's 90GB+ `Data.p4k` archive without high RAM consumption.
 6. **WebMCP Browser AI Agent Integration (`useWebMCP.ts`)**: Exposes 9 structured, JSON-Schema-typed tools on `document.modelContext` / `navigator.modelContext` so browser-embedded AI agents can audit conflicts, search the 50-map catalog, find unused stick buttons, re-index `jsX_` devices, and modify bindings client-side without fragile DOM scraping.
-7. **Interactive Visual Joystick Binding Charts (`JoystickVisualMapModal.tsx`, `joystickLayouts.ts`, `visualChartBindings.ts`)**: Per-device visual hardware binding diagrams accessible from every card in `DeviceRack`, featuring dark-studio hardware renders with dynamically measured SVG leader lines pointing from physical buttons, triggers, hats, switches, and axes to color-coded Star Citizen bindings (Day-1 coverage: VKB Gladiator NXT EVO R/L/Omni OTA, Thrustmaster HOTAS Warthog Stick & Throttle, Saitek Pro Flight Rudder Pedals).
+7. **Interactive Visual Joystick Binding Charts (`JoystickVisualMapModal.tsx`, `joystickLayouts.ts`, `visualChartBindings.ts`)**: Per-device visual hardware binding diagrams accessible from every card in `DeviceRack`, featuring transparent real-hardware photography cutouts (and multi-section collages for dense throttles) with dynamically measured SVG leader lines pointing from physical buttons, triggers, hats, switches, and axes to color-coded Star Citizen bindings (Day-1 coverage: VKB Gladiator NXT EVO R/L/Omni OTA, Thrustmaster HOTAS Warthog Stick & Throttle, Saitek Pro Flight Rudder Pedals).
 
 Detailed specifications, mathematical formulas, and cipher routines are documented in [docs/ARCHITECTURE_BLUEPRINT.md](docs/ARCHITECTURE_BLUEPRINT.md).
 
@@ -52,7 +52,7 @@ sc-mapping/
 │           ├── data/             # joystickLayouts.ts (extensible hardware visual chart registry), referralCodes.ts
 │           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
 │           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), visualChartBindings.ts, gamepadHatDecoder.ts
-│           ├── public/           # images/hardware/* (studio hardware renders), guides.html, privacy.html, sitemap.xml
+│           ├── public/           # images/hardware/* (transparent real-hardware PNG cutouts + ATTRIBUTION.md), guides.html, privacy.html, sitemap.xml
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
 │   └── app-workflow.spec.ts      # Complete user journey tests (presets, matrix, modals, XML export)
@@ -171,6 +171,25 @@ Conflicts are rated across a 4-tier severity spectrum:
 
 ### I. Daemon Resource Management & Descriptor Leak Prevention
 - In `sc-daemon` (Go), file handles opened during discovery loops (such as launcher log file scanning or candidate archive inspection) **must be closed immediately per iteration** (`f.Close()`), rather than relying on `defer f.Close()` inside loop bodies. Deferred function calls execute only upon function exit, which causes file descriptor leaks on systems with multiple launcher logs or archive candidates.
+
+### J. Visual Hardware Onboarding & Physical Accuracy Standard
+Whenever onboarding new controllers into `JoystickVisualMapModal` and `apps/web/src/data/joystickLayouts.ts`:
+1. **No AI-Generated Hardware Renders**: **NEVER** use generative AI images for joystick, throttle, or rudder pedal binding diagrams. AI models distort physical button counts, switch angles, base console layouts, and adapter geometry (e.g., VKB `F1`/`F2`/`F3` base buttons vs. `EN1`/`T1`/`EN2`, or OTA shaft attachment).
+2. **Real Hardware Photography & License Hygiene**:
+   - Source clean, real hardware photography cutouts from license-compatible open-source reference projects first—preferring MIT-licensed [`EDRefCard` / `edrefcard2`](https://github.com/brammmers/edrefcard2) (`Reference sheets/*.odg` `Pictures/` and `Reference sheets/*.svg` embedded PNGs)—or verified openly licensed/manufacturer-permitted hardware photos.
+   - Always record the source project, license text, and derived asset list in [`apps/web/public/images/hardware/ATTRIBUTION.md`](apps/web/public/images/hardware/ATTRIBUTION.md).
+3. **Multi-Section Collages for Dense / Multi-Face Hardware**:
+   - When a single camera angle cannot clearly expose every physical control (such as dual throttles or side/front grip faces on Thrustmaster Warthog Throttle, VKB STECS, or Virpil CM3), composite a **multi-section transparent PNG collage** (primary base/console overview above + a framed dark-inset close-up of zoomed grip/handle switch faces below, e.g., `warthog-throttle.png`) so every button, hat, and toggle has an unobstructed physical anchor.
+4. **Transparent Cutout Preparation**:
+   - Save padded transparent `.png` assets (~640–960px max dimension, ~4% transparent margin) in `apps/web/public/images/hardware/` with zero opaque rectangular background.
+   - When removing a solid white studio backdrop from `.jpg` sources, use an **exterior border-seeded BFS flood-fill** plus a 1-pixel edge anti-alias/de-fringe pass so interior light-colored switches (such as VKB's white `C1` thumb hat) remain 100% opaque and zero white halo appears on `#080c14`.
+5. **Grid-Measured Anchors, Non-Crossing Rails & DirectInput Accuracy**:
+   - Overlay a temporary 5%/10% coordinate grid (in scratch only; never commit grid images) over the final PNG on `#080c14` to measure exact `(anchor.x, anchor.y)` percentages (`0–100%`).
+   - Assign `left`, `right`, and `bottom` perimeter rails according to the real photo's orientation so SVG leader lines never cross each other or the hardware body.
+   - Verify every DirectInput button index, POV hat, and axis name against real hardware reference sheets (e.g., VKB SCG Premium `B1 = button4`, `D1 = button5`, `F1–F3 = button27–29`) rather than guessing.
+6. **Registry Priority, Tests & Visual Inspection**:
+   - Register the template in `apps/web/src/data/joystickLayouts.ts` with matching `imageAspectRatio`, USB `vidPids`, and `namePatterns` (placing specific variants such as Omni-Throttle `OTA` before shared-VID/PID base models).
+   - Add/update unit tests (`visualChartBindings.spec.ts`, `JoystickVisualMapModal.spec.tsx`) and Playwright E2E checks (`e2e/app-workflow.spec.ts`), and visually inspect the rendered modal (including template switching) in a live browser at `1440x900`.
 
 ---
 
