@@ -63,6 +63,18 @@ interface ComputedLeaderLine {
   accentColor: string;
 }
 
+type PrintPhase = 'idle' | 'measuring' | 'printing';
+
+interface PrintLayoutMetrics {
+  stageWidth: number;
+  stageHeight: number;
+  scale: number;
+}
+
+const PRINT_MAX_STAGE_WIDTH = 1000;
+const PRINT_MAX_STAGE_HEIGHT = 625;
+const PRINT_MIN_SCALE = 0.45;
+
 function getControlTypeIcon(type: ControlVisualType) {
   switch (type) {
     case 'hat8':
@@ -105,6 +117,43 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
   const [hoveredControlId, setHoveredControlId] = useState<string | null>(null);
   const [pinnedControlId, setPinnedControlId] = useState<string | null>(null);
   const [imageLoadedSeq, setImageLoadedSeq] = useState<number>(0);
+  const [printPhase, setPrintPhase] = useState<PrintPhase>('idle');
+  const [printMetrics, setPrintMetrics] = useState<PrintLayoutMetrics | null>(null);
+  const previousDocTitleRef = useRef<string | null>(null);
+
+  const cleanupPrintState = useCallback(() => {
+    if (previousDocTitleRef.current !== null) {
+      document.title = previousDocTitleRef.current;
+      previousDocTitleRef.current = null;
+    }
+    setPrintPhase('idle');
+    setPrintMetrics(null);
+  }, []);
+
+  // Mark body while modal is open so @media print can isolate the chart cleanly
+  useEffect(() => {
+    if (isOpen && device) {
+      document.body.classList.add('visual-map-modal-open');
+      return () => {
+        document.body.classList.remove('visual-map-modal-open');
+      };
+    }
+    document.body.classList.remove('visual-map-modal-open');
+    return undefined;
+  }, [isOpen, device]);
+
+  // Clean up any pending print state if modal closes or unmounts
+  useEffect(() => {
+    if (!isOpen || !device) {
+      cleanupPrintState();
+    }
+  }, [isOpen, device, cleanupPrintState]);
+
+  useEffect(() => {
+    return () => {
+      cleanupPrintState();
+    };
+  }, [cleanupPrintState]);
 
   // Sync selected template whenever the inspected device changes
   useEffect(() => {
@@ -205,7 +254,18 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
 
     if (stageRect.width <= 0 || imgRect.width <= 0) return;
 
-    setStageSize({ width: stageRect.width, height: stageRect.height });
+    // Normalize screen-space rects back into local stage coordinates when CSS transform: scale(...) is applied
+    const scaleX = stageEl.offsetWidth > 0 ? stageRect.width / stageEl.offsetWidth : 1;
+    const scaleY = stageEl.offsetHeight > 0 ? stageRect.height / stageEl.offsetHeight : 1;
+    const localStageWidth = stageEl.offsetWidth > 0 ? stageEl.offsetWidth : stageRect.width;
+    const localStageHeight = stageEl.offsetHeight > 0 ? stageEl.offsetHeight : stageRect.height;
+
+    const imgLeft = (imgRect.left - stageRect.left) / scaleX;
+    const imgTop = (imgRect.top - stageRect.top) / scaleY;
+    const imgWidth = imgRect.width / scaleX;
+    const imgHeight = imgRect.height / scaleY;
+
+    setStageSize({ width: localStageWidth, height: localStageHeight });
 
     const lines: ComputedLeaderLine[] = [];
 
@@ -214,28 +274,33 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
       if (!cardEl) continue;
 
       const cardRect = cardEl.getBoundingClientRect();
+      const cardLeft = (cardRect.left - stageRect.left) / scaleX;
+      const cardRight = (cardRect.right - stageRect.left) / scaleX;
+      const cardTop = (cardRect.top - stageRect.top) / scaleY;
+      const cardWidth = cardRect.width / scaleX;
+      const cardHeight = cardRect.height / scaleY;
 
       // Anchor point on the rendered hardware image
-      const anchorX = imgRect.left - stageRect.left + (item.callout.anchor.x / 100) * imgRect.width;
-      const anchorY = imgRect.top - stageRect.top + (item.callout.anchor.y / 100) * imgRect.height;
+      const anchorX = imgLeft + (item.callout.anchor.x / 100) * imgWidth;
+      const anchorY = imgTop + (item.callout.anchor.y / 100) * imgHeight;
 
       let cardX: number;
       let cardY: number;
       let pathD: string;
 
       if (item.callout.rail === 'left') {
-        cardX = cardRect.right - stageRect.left;
-        cardY = cardRect.top - stageRect.top + Math.min(24, cardRect.height / 2);
+        cardX = cardRight;
+        cardY = cardTop + Math.min(24, cardHeight / 2);
         const elbowX = cardX + Math.max(18, Math.min(44, (anchorX - cardX) * 0.35));
         pathD = `M ${cardX.toFixed(1)} ${cardY.toFixed(1)} L ${elbowX.toFixed(1)} ${cardY.toFixed(1)} L ${anchorX.toFixed(1)} ${anchorY.toFixed(1)}`;
       } else if (item.callout.rail === 'right') {
-        cardX = cardRect.left - stageRect.left;
-        cardY = cardRect.top - stageRect.top + Math.min(24, cardRect.height / 2);
+        cardX = cardLeft;
+        cardY = cardTop + Math.min(24, cardHeight / 2);
         const elbowX = cardX - Math.max(18, Math.min(44, (cardX - anchorX) * 0.35));
         pathD = `M ${cardX.toFixed(1)} ${cardY.toFixed(1)} L ${elbowX.toFixed(1)} ${cardY.toFixed(1)} L ${anchorX.toFixed(1)} ${anchorY.toFixed(1)}`;
       } else {
-        cardX = cardRect.left - stageRect.left + cardRect.width / 2;
-        cardY = cardRect.top - stageRect.top;
+        cardX = cardLeft + cardWidth / 2;
+        cardY = cardTop;
         const elbowY = cardY - Math.max(14, Math.min(34, (cardY - anchorY) * 0.32));
         pathD = `M ${cardX.toFixed(1)} ${cardY.toFixed(1)} L ${cardX.toFixed(1)} ${elbowY.toFixed(1)} L ${anchorX.toFixed(1)} ${anchorY.toFixed(1)}`;
       }
@@ -280,13 +345,74 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
     if (observer && stageRef.current) observer.observe(stageRef.current);
     if (observer && imageBoxRef.current) observer.observe(imageBoxRef.current);
     window.addEventListener('resize', recomputeLeaderLines);
+    window.addEventListener('beforeprint', recomputeLeaderLines);
 
     return () => {
       cancelAnimationFrame(rafId);
       observer?.disconnect();
       window.removeEventListener('resize', recomputeLeaderLines);
+      window.removeEventListener('beforeprint', recomputeLeaderLines);
     };
-  }, [isOpen, recomputeLeaderLines, selectedTemplateId, showUnbound, activeCategory, imageLoadedSeq]);
+  }, [isOpen, recomputeLeaderLines, selectedTemplateId, showUnbound, activeCategory, imageLoadedSeq, printPhase]);
+
+  // Two-phase print-to-fit flow: measure unscaled print stage -> apply exact scale -> trigger window.print()
+  useEffect(() => {
+    if (printPhase === 'measuring') {
+      const rafId = requestAnimationFrame(() => {
+        recomputeLeaderLines();
+        const stageEl = stageRef.current;
+        const rect = stageEl?.getBoundingClientRect();
+        const stageWidth =
+          stageEl && stageEl.offsetWidth > 0 ? stageEl.offsetWidth : (rect?.width ?? 0);
+        const stageHeight =
+          stageEl && stageEl.offsetHeight > 0 ? stageEl.offsetHeight : (rect?.height ?? 0);
+        const scale =
+          stageWidth > 0 && stageHeight > 0
+            ? Math.max(
+                PRINT_MIN_SCALE,
+                Math.min(1, PRINT_MAX_STAGE_WIDTH / stageWidth, PRINT_MAX_STAGE_HEIGHT / stageHeight)
+              )
+            : 1;
+        setPrintMetrics({ stageWidth, stageHeight, scale });
+        setPrintPhase('printing');
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    if (printPhase === 'printing') {
+      window.addEventListener('afterprint', cleanupPrintState, { once: true });
+      const rafId = requestAnimationFrame(() => {
+        window.print();
+      });
+      return () => {
+        cancelAnimationFrame(rafId);
+        window.removeEventListener('afterprint', cleanupPrintState);
+      };
+    }
+
+    return undefined;
+  }, [printPhase, recomputeLeaderLines, cleanupPrintState]);
+
+  const handlePrint = useCallback(() => {
+    if (!device) return;
+    setHoveredControlId(null);
+    setPinnedControlId(null);
+
+    if (previousDocTitleRef.current === null) {
+      previousDocTitleRef.current = document.title;
+    }
+    document.title = `${device.displayName} - Visual Binding Chart (${template.shortName})`;
+
+    const stageWidthNow = stageRef.current?.getBoundingClientRect().width ?? 0;
+    if (stageWidthNow <= 0) {
+      window.addEventListener('afterprint', cleanupPrintState, { once: true });
+      window.print();
+      return;
+    }
+
+    setPrintMetrics(null);
+    setPrintPhase('measuring');
+  }, [device, template.shortName, cleanupPrintState]);
 
   if (!isOpen || !device) return null;
 
@@ -342,7 +468,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         onClick={() =>
           setPinnedControlId(prev => (prev === item.callout.id ? null : item.callout.id))
         }
-        className={`rounded-lg border px-3 py-2 transition-all cursor-pointer select-none ${borderClass} ${
+        className={`visual-map-callout-card rounded-lg border px-3 py-2 transition-all cursor-pointer select-none ${borderClass} ${
           isDimmed ? 'opacity-45' : 'opacity-100'
         }`}
       >
@@ -415,7 +541,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                         >
                           {entry.displayLabel}
                         </span>
-                        <Edit3 className="w-2.5 h-2.5 text-[#94a3b8] opacity-0 group-hover:opacity-100 ml-auto shrink-0 transition-opacity" />
+                        <Edit3 className="visual-map-no-print w-2.5 h-2.5 text-[#94a3b8] opacity-0 group-hover:opacity-100 ml-auto shrink-0 transition-opacity" />
                       </button>
                     );
                   })}
@@ -466,16 +592,19 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
       aria-modal="true"
       aria-label={`${device.displayName} Visual Binding Chart`}
       data-testid="joystick-visual-map-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#03060c]/95 backdrop-blur-md animate-in fade-in duration-200"
+      data-print-mode={printPhase !== 'idle' ? 'true' : undefined}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#03060c]/95 backdrop-blur-md animate-in fade-in duration-200 ${
+        printPhase !== 'idle' ? 'visual-map-print-layout' : ''
+      }`}
       onClick={onClose}
     >
       <div
-        className="w-[96vw] max-w-[1460px] max-h-[94vh] flex flex-col rounded-xl border border-[#00f0ff]/45 bg-[#080c14] shadow-[0_0_50px_rgba(0,240,255,0.2)] overflow-hidden"
+        className="visual-map-sheet w-[96vw] max-w-[1460px] max-h-[94vh] flex flex-col rounded-xl border border-[#00f0ff]/45 bg-[#080c14] shadow-[0_0_50px_rgba(0,240,255,0.2)] overflow-hidden"
         style={{ backgroundColor: '#080c14' }}
         onClick={e => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="px-4 sm:px-6 py-3 bg-[#0a101d] border-b border-[#2d415f] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 shrink-0">
+        <div className="visual-map-header px-4 sm:px-6 py-3 bg-[#0a101d] border-b border-[#2d415f] flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 rounded-lg bg-[rgba(0,240,255,0.12)] border border-[#00f0ff]/40 text-[#00f0ff] shrink-0">
               <Gamepad2 className="w-5 h-5" />
@@ -503,6 +632,9 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                     Manual Layout Preview
                   </span>
                 )}
+                <span className="hidden visual-map-print-only text-[10px] font-mono px-2 py-0.5 rounded bg-[#06090f] border border-[#2d415f] text-[#cbd5e1]">
+                  Diagram: {template.name}
+                </span>
               </div>
               <div className="flex items-center gap-3 text-[11px] font-mono text-[#94a3b8] mt-0.5 flex-wrap">
                 <span>
@@ -515,8 +647,8 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                     {chartData.mappedControlCount} / {chartData.totalControlCount}
                   </strong>
                 </span>
-                <span>•</span>
-                <span className="text-[#64748b]">
+                <span className="visual-map-no-print">•</span>
+                <span className="visual-map-no-print text-[#64748b]">
                   Hover a button or card to trace leader lines · Click any action to edit
                 </span>
               </div>
@@ -524,7 +656,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
           </div>
 
           {/* Right Toolbar Controls */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <div className="visual-map-no-print flex items-center gap-2 flex-wrap shrink-0">
             <label className="flex items-center gap-1.5 text-[11px] font-mono text-[#94a3b8]">
               <span className="hidden xl:inline">Hardware Diagram:</span>
               <select
@@ -559,7 +691,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
 
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handlePrint}
               className="px-2.5 py-1.5 rounded text-xs font-mono bg-[#090d15] text-[#cbd5e1] border border-[#2d415f] hover:border-[#00f0ff] hover:text-[#00f0ff] transition-colors inline-flex items-center gap-1.5"
               title="Print or save binding chart as PDF"
             >
@@ -579,7 +711,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         </div>
 
         {/* Category Filter & Marker Legend Bar */}
-        <div className="px-4 sm:px-6 py-2 bg-[#070b13] border-b border-[#1e293b] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="visual-map-legend-bar px-4 sm:px-6 py-2 bg-[#070b13] border-b border-[#1e293b] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748b] mr-1">
               Categories:
@@ -587,7 +719,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveCategory('all')}
-              className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold border transition-all ${
+              className={`visual-map-no-print px-2 py-0.5 rounded text-[11px] font-mono font-semibold border transition-all ${
                 activeCategory === 'all'
                   ? 'bg-[#00f0ff] text-black border-[#00f0ff]'
                   : 'bg-[#0b101a] text-[#94a3b8] border-[#2d415f] hover:text-white'
@@ -635,10 +767,10 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         </div>
 
         {/* Scrollable Blueprint Canvas */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 bg-[#080c14]">
+        <div className="visual-map-canvas flex-1 overflow-y-auto px-4 sm:px-6 py-5 bg-[#080c14]">
           {/* Unmatched Device Advisory */}
           {!autoMatch && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-[rgba(255,183,0,0.08)] border border-[#ffb700]/35 flex items-start gap-2.5 text-xs text-[#cbd5e1]">
+            <div className="visual-map-no-print mb-4 px-3.5 py-2.5 rounded-lg bg-[rgba(255,183,0,0.08)] border border-[#ffb700]/35 flex items-start gap-2.5 text-xs text-[#cbd5e1]">
               <Info className="w-4 h-4 text-[#ffb700] shrink-0 mt-0.5" />
               <p className="text-[11px] leading-relaxed">
                 No Day-1 visual diagram automatically matched <strong className="text-white">{device.displayName}</strong>. Showing <strong className="text-[#00f0ff]">{template.name}</strong> — use the <em>Hardware Diagram</em> selector above to preview any supported device (VKB Gladiator NXT EVO R/L/Omni, Warthog Stick &amp; Throttle, Saitek Rudder Pedals).
@@ -648,18 +780,32 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
 
           {/* Main Interactive Diagram Stage with Measured SVG Leader Lines */}
           <div
-            ref={stageRef}
-            className="relative w-full py-2"
-            data-testid="visual-map-stage"
+            className="visual-map-print-scaler-outer"
+            data-print-scaled={printMetrics ? 'true' : 'false'}
+            data-print-scale={printMetrics ? printMetrics.scale.toFixed(3) : undefined}
           >
-            {/* Dynamic SVG Leader-Line Overlay (Desktop) — layered ABOVE hardware image (z-10), BELOW callout cards & pins (z-30) */}
-            {stageSize.width > 0 && stageSize.height > 0 && (
-              <svg
-                className="pointer-events-none hidden lg:block absolute inset-0 w-full h-full z-20"
-                viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
+            <div
+              ref={stageRef}
+              className="visual-map-stage relative w-full py-2"
+              data-testid="visual-map-stage"
+              style={
+                printMetrics
+                  ? {
+                      width: `${printMetrics.stageWidth}px`,
+                      zoom: printMetrics.scale,
+                      margin: '0 auto'
+                    }
+                  : undefined
+              }
+            >
+              {/* Dynamic SVG Leader-Line Overlay (Desktop) — layered ABOVE hardware image (z-10), BELOW callout cards & pins (z-30) */}
+              {stageSize.width > 0 && stageSize.height > 0 && (
+                <svg
+                  className="visual-map-leader-svg pointer-events-none hidden lg:block absolute inset-0 w-full h-full z-20"
+                  viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
                 <defs>
                   <filter id="leader-glow" x="-20%" y="-20%" width="140%" height="140%">
                     <feGaussianBlur stdDeviation="2.5" result="blur" />
@@ -726,14 +872,14 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
             )}
 
             {/* 3-Column Perimeter + Center Hardware Image Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,1fr)_minmax(320px,430px)_minmax(260px,1fr)] gap-4 lg:gap-9 items-center relative">
+            <div className="visual-map-stage-grid grid grid-cols-1 lg:grid-cols-[minmax(260px,1fr)_minmax(320px,430px)_minmax(260px,1fr)] gap-4 lg:gap-9 items-center relative">
               {/* Left Callout Rail */}
-              <div className="space-y-2 order-2 lg:order-1 relative z-30">
+              <div className="visual-map-rail-left space-y-2 order-2 lg:order-1 relative z-30">
                 {leftCallouts.map(renderCalloutCard)}
               </div>
 
               {/* Center Hardware Image Stage */}
-              <div className="order-1 lg:order-2 flex flex-col items-center justify-center relative z-10">
+              <div className="visual-map-rail-center order-1 lg:order-2 flex flex-col items-center justify-center relative z-10">
                 {/* Device Model Caption Above Image (never crossed by bottom-rail leader lines) */}
                 <div className="mb-1.5 px-3 py-0.5 rounded-full bg-[#0d1424] border border-[#2d415f]/80 text-[10px] font-mono font-bold text-[#94a3b8] uppercase tracking-widest">
                   {template.manufacturer} • {template.shortName}
@@ -763,7 +909,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
               </div>
 
               {/* Right Callout Rail */}
-              <div className="space-y-2 order-3 relative z-30">
+              <div className="visual-map-rail-right space-y-2 order-3 relative z-30">
                 {rightCallouts.map(renderCalloutCard)}
               </div>
             </div>
@@ -806,7 +952,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                       prev === item.callout.id ? null : item.callout.id
                     )
                   }
-                  className="hidden lg:block absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-all focus:outline-none z-30"
+                  className="visual-map-anchor-pin hidden lg:block absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-all focus:outline-none z-30"
                   style={{
                     left: `${line.anchorX}px`,
                     top: `${line.anchorY}px`,
@@ -828,7 +974,8 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
             {/* Bottom Callout Rail (Base Buttons, Encoders, Switches, Rudder Slide Axis) */}
             {bottomCallouts.length > 0 && (
               <div
-                className={`mt-5 relative z-30 grid gap-3 ${
+                data-cols={Math.min(4, bottomCallouts.length)}
+                className={`visual-map-bottom-rail mt-5 relative z-30 grid gap-3 ${
                   bottomCallouts.length === 1
                     ? 'grid-cols-1 max-w-md mx-auto'
                     : bottomCallouts.length === 2
@@ -841,6 +988,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                 {bottomCallouts.map(renderCalloutCard)}
               </div>
             )}
+            </div>
           </div>
 
           {/* Empty Filter State */}
@@ -854,7 +1002,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
           {visibleUncharted.length > 0 && (
             <div
               data-testid="visual-map-uncharted"
-              className="mt-6 p-4 rounded-lg bg-[#0a101d] border border-[#2d415f]"
+              className="visual-map-uncharted mt-6 p-4 rounded-lg bg-[#0a101d] border border-[#2d415f]"
             >
               <div className="flex items-center justify-between mb-2.5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#cbd5e1]">
@@ -894,14 +1042,14 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-2.5 bg-[#0a101d] border-t border-[#2d415f] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#64748b] shrink-0">
+        <div className="visual-map-footer px-4 sm:px-6 py-2.5 bg-[#0a101d] border-t border-[#2d415f] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#64748b] shrink-0">
           <span>
             Day-1 Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni OTA) · Thrustmaster HOTAS Warthog (Stick &amp; Throttle) · Saitek Rudder Pedals · Hardware photos: EDRefCard (MIT)
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1 rounded bg-[#1e293b] hover:bg-[#334155] text-white font-semibold transition-colors"
+            className="visual-map-no-print px-3.5 py-1 rounded bg-[#1e293b] hover:bg-[#334155] text-white font-semibold transition-colors"
           >
             Close Chart
           </button>

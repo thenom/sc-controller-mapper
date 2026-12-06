@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ActionMapsParser } from '@sc-mapping/parser';
@@ -68,6 +68,7 @@ describe('JoystickVisualMapModal', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    document.body.classList.remove('visual-map-modal-open');
   });
 
   it('renders nothing when closed', () => {
@@ -241,9 +242,15 @@ describe('JoystickVisualMapModal', () => {
     expect(screen.getByText(/No Day-1 visual diagram automatically matched/i)).toBeInTheDocument();
     expect(screen.getByText(/→ Export: js2/i)).toBeInTheDocument();
 
-    // Print / PDF button invokes window.print
+    // Print / PDF button invokes window.print in zero-layout fallback, sets document.title, and cleans up on afterprint
+    const prevTitle = document.title;
     fireEvent.click(screen.getByRole('button', { name: /Print \/ PDF/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(document.title).toContain('T.16000M - Visual Binding Chart');
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(document.title).toBe(prevTitle);
 
     // Clicking uncharted binding triggers onSelectAction + onClose when onEditAction is omitted
     const unchartedBtn = screen.getByTestId('visual-map-uncharted').querySelector('button')!;
@@ -257,6 +264,105 @@ describe('JoystickVisualMapModal', () => {
 
     fireEvent.click(screen.getByTestId('joystick-visual-map-modal'));
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('adds body isolation class when open and runs two-phase print-to-fit with transform-safe SVG geometry', async () => {
+    const doc = ActionMapsParser.parseXML(TEST_XML);
+    const originalTitle = 'SC Mapper Test Title';
+    document.title = originalTitle;
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    const { rerender, unmount } = render(
+      <JoystickVisualMapModal
+        isOpen={true}
+        onClose={vi.fn()}
+        device={mockVkbRight}
+        doc={doc}
+      />
+    );
+
+    expect(document.body.classList.contains('visual-map-modal-open')).toBe(true);
+
+    const stageEl = screen.getByTestId('visual-map-stage');
+    Object.defineProperty(stageEl, 'offsetWidth', { configurable: true, value: 1264 });
+    Object.defineProperty(stageEl, 'offsetHeight', { configurable: true, value: 900 });
+
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const testId = this.getAttribute('data-testid');
+      const scaledFactor = stageEl.style.width === '1264px' ? 0.694 : 1;
+      if (testId === 'visual-map-stage') {
+        return {
+          left: 0,
+          top: 0,
+          right: 1264 * scaledFactor,
+          bottom: 900 * scaledFactor,
+          width: 1264 * scaledFactor,
+          height: 900 * scaledFactor,
+          x: 0,
+          y: 0,
+          toJSON: () => ({})
+        };
+      }
+      if (!testId && this.className.includes('max-w-[430px]')) {
+        return {
+          left: 442 * scaledFactor,
+          top: 80 * scaledFactor,
+          right: 822 * scaledFactor,
+          bottom: 498 * scaledFactor,
+          width: 380 * scaledFactor,
+          height: 418 * scaledFactor,
+          x: 442 * scaledFactor,
+          y: 80 * scaledFactor,
+          toJSON: () => ({})
+        };
+      }
+      return {
+        left: 20 * scaledFactor,
+        top: 120 * scaledFactor,
+        right: 430 * scaledFactor,
+        bottom: 200 * scaledFactor,
+        width: 410 * scaledFactor,
+        height: 80 * scaledFactor,
+        x: 20 * scaledFactor,
+        y: 120 * scaledFactor,
+        toJSON: () => ({})
+      };
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Print \/ PDF/i }));
+
+    await waitFor(() => {
+      expect(printSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(document.title).toBe('VKBsim Gladiator EVO R - Visual Binding Chart (VKB EVO Right)');
+    const modal = screen.getByTestId('joystick-visual-map-modal');
+    expect(modal).toHaveAttribute('data-print-mode', 'true');
+    const scalerOuter = modal.querySelector('.visual-map-print-scaler-outer');
+    expect(scalerOuter).toHaveAttribute('data-print-scaled', 'true');
+    expect(Number(scalerOuter?.getAttribute('data-print-scale'))).toBeLessThan(1);
+    // Transform/zoom-normalized stage coordinates keep SVG viewBox at unscaled 1264x900
+    const svgEl = modal.querySelector('.visual-map-leader-svg');
+    expect(svgEl?.getAttribute('viewBox')).toBe('0 0 1264 900');
+
+    // Finishing print restores title and resets print mode
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(document.title).toBe(originalTitle);
+    expect(modal).not.toHaveAttribute('data-print-mode');
+    expect(scalerOuter).toHaveAttribute('data-print-scaled', 'false');
+
+    // Closing modal removes body isolation class
+    rerender(
+      <JoystickVisualMapModal
+        isOpen={false}
+        onClose={vi.fn()}
+        device={mockVkbRight}
+        doc={doc}
+      />
+    );
+    expect(document.body.classList.contains('visual-map-modal-open')).toBe(false);
+    unmount();
   });
 });
 

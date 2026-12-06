@@ -50,6 +50,15 @@ describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
     });
     expect(omni?.template.id).toBe('vkb-gladiator-evo-omni');
     expect(omni?.matchReason).toBe('name');
+
+    // Real VKB Omni-Throttle product string uses "OT L" abbreviation
+    const omniOt = matchDeviceToVisualTemplate({
+      productName: 'VKBsim Gladiator EVO OT L {0201231D-0000-0000-0000-504944564944}',
+      displayName: 'VKBsim Gladiator EVO OT L',
+      vidPid: { vid: '231d', pid: '0201' }
+    });
+    expect(omniOt?.template.id).toBe('vkb-gladiator-evo-omni');
+    expect(omniOt?.matchReason).toBe('name');
   });
 
   it('auto-matches Warthog Stick, Warthog Throttle, and Saitek Rudder Pedals by name and VID:PID', () => {
