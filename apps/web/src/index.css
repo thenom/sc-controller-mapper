@@ -812,3 +812,276 @@ code {
 .hover\:bg-\[rgba\(0\,240\,255\,0\.12\)\]:hover { background-color: rgba(0, 240, 255, 0.12); }
 .hover\:bg-\[rgba\(0\,255\,136\,0\.12\)\]:hover { background-color: rgba(0, 255, 136, 0.12); }
 .hover\:bg-\[rgba\(0\,240\,255\,0\.18\)\]:hover { background-color: rgba(0, 240, 255, 0.18); }
+
+/* ==========================================================================
+   Visual Joystick Binding Chart — Print & Print-to-Fit Layout Rules
+   ========================================================================== */
+
+@page {
+  size: landscape;
+  margin: 4mm;
+}
+
+.visual-map-print-only {
+  display: none;
+}
+
+/* Deterministic 1264px print stage shared between JS measurement phase and @media print */
+.visual-map-print-layout .visual-map-stage {
+  width: 1264px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+.visual-map-print-layout .visual-map-stage-grid {
+  display: grid !important;
+  grid-template-columns: 410px 380px 410px !important;
+  gap: 32px !important;
+  align-items: center !important;
+}
+
+.visual-map-print-layout .visual-map-rail-left {
+  order: 1 !important;
+}
+
+.visual-map-print-layout .visual-map-rail-center {
+  order: 2 !important;
+}
+
+.visual-map-print-layout .visual-map-rail-right {
+  order: 3 !important;
+}
+
+.visual-map-print-layout .visual-map-leader-svg,
+.visual-map-print-layout .visual-map-anchor-pin {
+  display: block !important;
+}
+
+.visual-map-print-layout .visual-map-callout-card {
+  padding: 4px 7px !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.visual-map-print-layout .visual-map-callout-card .space-y-1 > * + * {
+  margin-top: 2px !important;
+}
+
+.visual-map-print-layout .visual-map-rail-left > * + *,
+.visual-map-print-layout .visual-map-rail-right > * + * {
+  margin-top: 5px !important;
+}
+
+.visual-map-print-layout .visual-map-bottom-rail {
+  display: grid !important;
+  margin-top: 12px !important;
+  gap: 10px !important;
+}
+
+.visual-map-print-layout .visual-map-bottom-rail[data-cols="1"] {
+  grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+  max-width: 448px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.visual-map-print-layout .visual-map-bottom-rail[data-cols="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  max-width: 672px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.visual-map-print-layout .visual-map-bottom-rail[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  max-width: 920px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.visual-map-print-layout .visual-map-bottom-rail[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  max-width: none !important;
+}
+
+@media print {
+  html,
+  body,
+  [data-testid="joystick-visual-map-modal"],
+  [data-testid="joystick-visual-map-modal"] * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.visual-map-modal-open,
+  body.visual-map-modal-open #root,
+  body.visual-map-modal-open #root > div {
+    background: #080c14 !important;
+    background-image: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Isolate Visual Binding Chart so underlying Device Rack & Keybinding Matrix never print */
+  body.visual-map-modal-open #root > div > :not([data-testid="joystick-visual-map-modal"]) {
+    display: none !important;
+  }
+
+  [data-testid="joystick-visual-map-modal"] {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #080c14 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    animation: none !important;
+    overflow: visible !important;
+  }
+
+  .visual-map-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: #080c14 !important;
+  }
+
+  .visual-map-header {
+    padding: 6px 10px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  .visual-map-legend-bar {
+    padding: 4px 10px !important;
+  }
+
+  .visual-map-canvas {
+    overflow: visible !important;
+    flex: none !important;
+    padding: 6px 8px 4px 8px !important;
+    background: #080c14 !important;
+  }
+
+  .visual-map-footer {
+    padding: 4px 10px !important;
+    font-size: 9px !important;
+  }
+
+  .visual-map-no-print {
+    display: none !important;
+  }
+
+  .visual-map-print-only {
+    display: inline-flex !important;
+  }
+
+  .visual-map-stage {
+    width: 1264px !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+
+  .visual-map-stage-grid {
+    display: grid !important;
+    grid-template-columns: 410px 380px 410px !important;
+    gap: 32px !important;
+    align-items: center !important;
+  }
+
+  .visual-map-rail-left {
+    order: 1 !important;
+  }
+
+  .visual-map-rail-center {
+    order: 2 !important;
+  }
+
+  .visual-map-rail-right {
+    order: 3 !important;
+  }
+
+  .visual-map-leader-svg,
+  .visual-map-anchor-pin {
+    display: block !important;
+  }
+
+  .visual-map-print-scaler-outer,
+  .visual-map-stage {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .visual-map-callout-card {
+    padding: 4px 7px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .visual-map-callout-card .space-y-1 > * + * {
+    margin-top: 2px !important;
+  }
+
+  .visual-map-rail-left > * + *,
+  .visual-map-rail-right > * + * {
+    margin-top: 5px !important;
+  }
+
+  .visual-map-bottom-rail {
+    display: grid !important;
+    margin-top: 12px !important;
+    gap: 10px !important;
+  }
+
+  .visual-map-bottom-rail[data-cols="1"] {
+    grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+    max-width: 448px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  .visual-map-bottom-rail[data-cols="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    max-width: 672px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  .visual-map-bottom-rail[data-cols="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    max-width: 920px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  .visual-map-bottom-rail[data-cols="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    max-width: none !important;
+  }
+
+  /* Fallback landscape fit if user invokes native Ctrl+P directly without clicking Print / PDF */
+  .visual-map-print-scaler-outer[data-print-scaled="false"] {
+    zoom: 0.74;
+    margin: 0 auto;
+  }
+
+  .visual-map-uncharted {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-top: 10px !important;
+    padding: 8px 10px !important;
+  }
+}
