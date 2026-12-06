@@ -341,8 +341,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     imageAspectRatio: '1 / 1',
     vidPids: [],
     namePatterns: [
-      /vkb.*gladiator.*(omni|ota)/i,
-      /gladiator.*evo.*(omni|ota)/i,
+      /vkb.*gladiator.*(omni|ota|\bot\b)/i,
+      /gladiator.*evo.*(omni|ota|\bot\b)/i,
       /vkb.*omni[\s-]*throttle/i,
       /omni[\s-]*throttle.*vkb/i
     ],
