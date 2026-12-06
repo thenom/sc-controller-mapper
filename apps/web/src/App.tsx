@@ -22,6 +22,7 @@ import { BindingTable } from './components/BindingTable';
 import { BindingEditorModal } from './components/BindingEditorModal';
 import { HardwareInspector } from './components/HardwareInspector';
 import { HardwareGeneratorModal } from './components/HardwareGeneratorModal';
+import { JoystickVisualMapModal } from './components/JoystickVisualMapModal';
 import { GuideOverlayModal, type GuideSectionId } from './components/GuideOverlayModal';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
@@ -161,6 +162,7 @@ export const App: React.FC = () => {
 
   // Hardware Generator / Submission Studio Modal State
   const [isHardwareStudioOpen, setIsHardwareStudioOpen] = useState(false);
+  const [visualMapDeviceInstance, setVisualMapDeviceInstance] = useState<number | null>(null);
   const [isContributorToolsOpen, setIsContributorToolsOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [guideSection, setGuideSection] = useState<GuideSectionId | null>(null);
@@ -176,6 +178,11 @@ export const App: React.FC = () => {
   const joystickDevices = useMemo<ResolvedJoystickDevice[]>(() => {
     return resolveDocumentJoysticks(doc);
   }, [doc]);
+
+  const visualMapDevice = useMemo<ResolvedJoystickDevice | null>(() => {
+    if (visualMapDeviceInstance === null) return null;
+    return joystickDevices.find(d => d.instance === visualMapDeviceInstance) ?? null;
+  }, [joystickDevices, visualMapDeviceInstance]);
 
   // Manual Browser-to-XML Gamepad Pairing handlers
   const handleManualPair = (browserIndex: number, xmlInstance: number) => {
@@ -708,6 +715,17 @@ export const App: React.FC = () => {
               Dual VKB EVO (HOSAS)
             </button>
             <button
+              onClick={() => handleLoadSamplePreset('warthog_hotas_saitek_pedals.xml', 'Warthog HOTAS + Saitek Pedals')}
+              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
+                activePreset === 'Warthog HOTAS + Saitek Pedals'
+                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
+                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
+              }`}
+              title="Starter template: Thrustmaster HOTAS Warthog Stick + Dual Throttle + Saitek Pro Flight Rudder Pedals"
+            >
+              Warthog HOTAS + Saitek Pedals
+            </button>
+            <button
               onClick={() => handleLoadSamplePreset('hotas_t16000m.xml', 'T.16000M HOTAS')}
               className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
                 activePreset === 'T.16000M HOTAS'
@@ -854,6 +872,7 @@ export const App: React.FC = () => {
               onCancelPairing={() => setPairingTargetJs(null)}
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
+              onOpenVisualMap={setVisualMapDeviceInstance}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
               onOpenGuide={setGuideSection}
             />
@@ -922,6 +941,7 @@ export const App: React.FC = () => {
               onCancelPairing={() => setPairingTargetJs(null)}
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
+              onOpenVisualMap={setVisualMapDeviceInstance}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
               onOpenGuide={setGuideSection}
             />
@@ -1163,6 +1183,24 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Visual Joystick Binding Map Modal (rendered before BindingEditorModal so inline action edits layer on top) */}
+      <JoystickVisualMapModal
+        isOpen={visualMapDevice !== null}
+        onClose={() => setVisualMapDeviceInstance(null)}
+        device={visualMapDevice}
+        doc={doc}
+        conflictReport={conflictReport}
+        hardwareMapping={hardwareMapping}
+        previewRemapped={effectivePreviewRemapped}
+        onEditAction={(mapName, action) => {
+          setEditingTarget({ mapName, action });
+        }}
+        onSelectAction={(actionName) => {
+          setSearchQuery(actionName);
+          setActiveTab('matrix');
+        }}
+      />
 
       {/* Interactive Binding Editor Modal */}
       {editingTarget && (

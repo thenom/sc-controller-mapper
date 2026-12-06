@@ -12,7 +12,8 @@ import {
   Unlink,
   Radio,
   ListOrdered,
-  Terminal
+  Terminal,
+  Map as MapIcon
 } from 'lucide-react';
 import {
   formatDeviceDisplayName,
@@ -20,6 +21,7 @@ import {
   type GamepadPairingSummary,
   type ResolvedJoystickDevice
 } from '../utils/devicePairing';
+import { matchDeviceToVisualTemplate } from '../data/joystickLayouts';
 import type { GuideSectionId } from './GuideOverlayModal';
 
 type DeviceRackItem = JoystickDeviceOption & Partial<Pick<
@@ -39,6 +41,7 @@ interface DeviceRackProps {
   onCancelPairing?: () => void;
   onManualPair?: (browserIndex: number, xmlInstance: number) => void;
   onClearPairing?: (xmlInstance: number) => void;
+  onOpenVisualMap?: (xmlInstance: number) => void;
   onOpenHardwareStudio?: () => void;
   onOpenGuide?: (section: GuideSectionId) => void;
 }
@@ -55,6 +58,7 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
   onCancelPairing,
   onManualPair,
   onClearPairing,
+  onOpenVisualMap,
   onOpenHardwareStudio,
   onOpenGuide
 }) => {
@@ -207,6 +211,11 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
           const isSwapped = targetInstance !== dev.instance;
           const inversionsCount = Object.keys(dev.inversions || {}).length;
           const displayName = dev.displayName || formatDeviceDisplayName(dev.productName);
+          const visualMatch = matchDeviceToVisualTemplate({
+            productName: dev.productName,
+            displayName,
+            vidPid: dev.vidPid
+          });
           const pairedEntry = pairingSummary?.xmlToBrowser.get(dev.instance);
           const pairedGamepad = pairedEntry
             ? connectedGamepads.find(g => g.index === pairedEntry.browserIndex)
@@ -306,6 +315,40 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
                   </span>
                 )}
               </div>
+
+              {/* Visual Hardware Binding Map Button */}
+              {onOpenVisualMap && (
+                <div className="mt-3 pt-2.5 border-t border-[#2d415f]/60 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    draggable={false}
+                    data-testid={`open-visual-map-js${dev.instance}`}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenVisualMap(dev.instance);
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded text-xs font-mono font-semibold transition-all inline-flex items-center justify-between gap-2 border ${
+                      visualMatch
+                        ? 'bg-[rgba(0,240,255,0.12)] hover:bg-[#00f0ff] text-[#00f0ff] hover:text-black border-[#00f0ff]/45 shadow-[0_0_10px_rgba(0,240,255,0.12)]'
+                        : 'bg-[#090d15] hover:bg-[#162033] text-[#cbd5e1] hover:text-[#00f0ff] border-[#2d415f] hover:border-[#00f0ff]/50'
+                    }`}
+                    title={
+                      visualMatch
+                        ? `Open interactive visual binding chart for ${visualMatch.template.name}`
+                        : 'Open visual binding chart and select a hardware diagram layout'
+                    }
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <MapIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Visual Binding Map</span>
+                    </span>
+                    <span className="text-[10px] opacity-80 shrink-0">
+                      {visualMatch ? visualMatch.template.shortName : 'Choose Layout'}
+                    </span>
+                  </button>
+                </div>
+              )}
 
               {/* Live Browser Gamepad Pairing Section */}
               {connectedGamepads.length > 0 && (
