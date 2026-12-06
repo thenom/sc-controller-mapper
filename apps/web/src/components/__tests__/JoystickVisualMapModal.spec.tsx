@@ -73,7 +73,7 @@ describe('JoystickVisualMapModal', () => {
 
     // Hardware image should be VKB EVO Right
     const img = screen.getByAltText(/VKB Gladiator NXT EVO \(Right SCG\)/i) as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe('/images/hardware/vkb-gladiator-evo-r.jpg');
+    expect(img.getAttribute('src')).toBe('/images/hardware/vkb-gladiator-evo-r.png');
 
     // Main trigger callout shows Combat binding
     const triggerCard = screen.getByTestId('visual-callout-main_trigger');

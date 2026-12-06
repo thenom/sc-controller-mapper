@@ -472,7 +472,7 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
 
     // Switch layout manually inside modal to Warthog Throttle
     await modal.getByTestId('visual-map-template-select').selectOption('warthog-throttle');
-    await expect(modal.locator('img[src="/images/hardware/warthog-throttle.jpg"]')).toBeVisible();
+    await expect(modal.locator('img[src="/images/hardware/warthog-throttle.png"]')).toBeVisible();
 
     await modal.getByRole('button', { name: /Close Chart/i }).click();
     await expect(modal).not.toBeVisible();

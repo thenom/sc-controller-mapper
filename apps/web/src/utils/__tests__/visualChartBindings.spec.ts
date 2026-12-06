@@ -135,19 +135,19 @@ describe('buildVisualChartBindings', () => {
     expect(trigger?.slots[0].bindings[0].action.name).toBe('v_attack_group1');
     expect(trigger?.slots[0].bindings[0].category).toBe('combat');
 
-    // Side Index Button B1 (button5) -> v_eject ([H]), v_toggle_headlights, lalt+js1_button5 ([M:LALT][H])
+    // Side Index Button B1 (button4) -> boost + double_tap space brake (warning)
     const btnB1 = result.callouts.find(c => c.callout.id === 'btn_b1');
-    expect(btnB1?.totalBindings).toBe(3);
-    expect(btnB1?.highestConflict).toBe('fatal');
-    const selfDestruct = btnB1?.slots[0].bindings.find(b => b.action.name === 'v_self_destruct');
-    expect(selfDestruct?.markers).toEqual(['[M:LALT]', '[H]']);
-
-    // Pinkie Button D1 (button4) -> boost + double_tap space brake (warning)
-    const btnD1 = result.callouts.find(c => c.callout.id === 'btn_d1');
-    expect(btnD1?.totalBindings).toBe(2);
-    expect(btnD1?.highestConflict).toBe('warning');
-    const brake = btnD1?.slots[0].bindings.find(b => b.action.name === 'v_space_brake');
+    expect(btnB1?.totalBindings).toBe(2);
+    expect(btnB1?.highestConflict).toBe('warning');
+    const brake = btnB1?.slots[0].bindings.find(b => b.action.name === 'v_space_brake');
     expect(brake?.markers).toContain('[DT]');
+
+    // Pinkie Button D1 (button5) -> v_eject ([H]), v_toggle_headlights, lalt+js1_button5 ([M:LALT][H])
+    const btnD1 = result.callouts.find(c => c.callout.id === 'btn_d1');
+    expect(btnD1?.totalBindings).toBe(3);
+    expect(btnD1?.highestConflict).toBe('fatal');
+    const selfDestruct = btnD1?.slots[0].bindings.find(b => b.action.name === 'v_self_destruct');
+    expect(selfDestruct?.markers).toEqual(['[M:LALT]', '[H]']);
 
     // Stick axes -> v_pitch mapped onto Y Axis slot
     const axes = result.callouts.find(c => c.callout.id === 'stick_axes');

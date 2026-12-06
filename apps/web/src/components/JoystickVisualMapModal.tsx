@@ -741,23 +741,23 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
 
                 <div
                   ref={imageBoxRef}
-                  className="relative w-full max-w-[430px] mx-auto rounded-2xl overflow-hidden select-none"
-                  style={{ aspectRatio: template.imageAspectRatio }}
+                  className="relative w-full max-w-[430px] mx-auto rounded-2xl overflow-visible select-none"
+                  style={{
+                    aspectRatio: template.imageAspectRatio,
+                    background:
+                      'radial-gradient(ellipse at 50% 48%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.42) 52%, transparent 74%)'
+                  }}
                 >
                   <img
+                    key={template.imageUrl}
                     src={template.imageUrl}
                     alt={template.name}
                     onLoad={() => setImageLoadedSeq(s => s + 1)}
                     className="w-full h-full object-contain block"
-                    draggable={false}
-                  />
-
-                  {/* Subtle edge fade into dark cockpit canvas */}
-                  <div
-                    className="pointer-events-none absolute inset-0"
                     style={{
-                      boxShadow: 'inset 0 0 38px 18px #080c14'
+                      filter: 'drop-shadow(0 12px 24px rgba(0, 0, 0, 0.85))'
                     }}
+                    draggable={false}
                   />
                 </div>
               </div>
@@ -896,7 +896,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         {/* Footer */}
         <div className="px-4 sm:px-6 py-2.5 bg-[#0a101d] border-t border-[#2d415f] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#64748b] shrink-0">
           <span>
-            Day-1 Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni OTA) · Thrustmaster HOTAS Warthog (Stick &amp; Throttle) · Saitek Rudder Pedals
+            Day-1 Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni OTA) · Thrustmaster HOTAS Warthog (Stick &amp; Throttle) · Saitek Rudder Pedals · Hardware photos: EDRefCard (MIT)
           </span>
           <button
             type="button"
