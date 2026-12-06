@@ -305,4 +305,42 @@ describe('DeviceRack Component', () => {
     fireEvent.change(slotSelect, { target: { value: '1' } });
     expect(onManualPair).toHaveBeenCalledWith(1, 1);
   });
+
+  it('renders Visual Binding Map triggers for matched and unmatched devices and invokes onOpenVisualMap', () => {
+    const onOpenVisualMap = vi.fn();
+    const rackDevices = [
+      {
+        ...sampleDevices[0],
+        displayName: 'VKBsim Gladiator EVO R'
+      },
+      {
+        type: 'joystick' as const,
+        instance: 2,
+        productName: 'T.16000M',
+        displayName: 'T.16000M',
+        inversions: {}
+      }
+    ];
+
+    render(
+      <DeviceRack
+        devices={rackDevices}
+        mapping={new Map([[1, 1], [2, 2]])}
+        onMappingChange={vi.fn()}
+        activeGamepadIds={[]}
+        onOpenVisualMap={onOpenVisualMap}
+      />
+    );
+
+    const matchedBtn = screen.getByTestId('open-visual-map-js1');
+    expect(matchedBtn.textContent).toContain('VKB EVO Right');
+    fireEvent.mouseDown(matchedBtn);
+    fireEvent.click(matchedBtn);
+    expect(onOpenVisualMap).toHaveBeenCalledWith(1);
+
+    const unmatchedBtn = screen.getByTestId('open-visual-map-js2');
+    expect(unmatchedBtn.textContent).toContain('Choose Layout');
+    fireEvent.click(unmatchedBtn);
+    expect(onOpenVisualMap).toHaveBeenCalledWith(2);
+  });
 });
