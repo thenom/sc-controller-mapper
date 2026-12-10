@@ -424,13 +424,26 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         ]
       },
       {
+        id: 'warthog_trigger',
+        title: 'Dual-Stage Trigger (TG1 / TG2)',
+        subtitle: 'Buttons 1 & 6',
+        controlType: 'trigger',
+        anchor: { x: 28.0, y: 26.5 },
+        rail: 'left',
+        order: 3,
+        slots: [
+          { label: 'Stage 1 (TG1)', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+          { label: 'Stage 2 (TG2)', shortTag: 'B6', matchKeys: ['button6'], primaryCode: 'button6' }
+        ]
+      },
+      {
         id: 'cms_hat',
         title: 'CMS Hat (H4)',
         subtitle: 'Countermeasures (B15–B19)',
         controlType: 'hat4',
         anchor: { x: 32.5, y: 38.5 },
         rail: 'left',
-        order: 3,
+        order: 4,
         slots: [
           { label: 'Forward / Up', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' },
           { label: 'Right', shortTag: 'B16', matchKeys: ['button16'], primaryCode: 'button16' },
@@ -440,16 +453,27 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         ]
       },
       {
-        id: 'pinkie_controls',
-        title: 'Pinkie Button (S3) & Paddle (S4)',
-        subtitle: 'Buttons 3 & 4',
-        controlType: 'button',
-        anchor: { x: 36.5, y: 62.0 },
+        id: 'pinkie_lever',
+        title: 'Paddle Switch Lever (S4)',
+        subtitle: 'Lower Grip Lever (B4)',
+        controlType: 'trigger',
+        anchor: { x: 30.5, y: 56.5 },
         rail: 'left',
-        order: 4,
+        order: 5,
         slots: [
-          { label: 'NWS / Pinkie Push (S3)', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' },
-          { label: 'Pinkie Paddle Lever (S4)', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' }
+          { label: 'Lever Pull (S4)', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' }
+        ]
+      },
+      {
+        id: 'pinkie_button',
+        title: 'Pinkie / NWS Button (S3)',
+        subtitle: 'Base Push Button (B3)',
+        controlType: 'button',
+        anchor: { x: 38.0, y: 62.5 },
+        rail: 'left',
+        order: 6,
+        slots: [
+          { label: 'Press (S3)', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' }
         ]
       },
       {
@@ -472,7 +496,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         title: 'Master Mode Button (S1)',
         subtitle: 'Side Index Red (B5)',
         controlType: 'button',
-        anchor: { x: 63.5, y: 17.5 },
+        anchor: { x: 58.5, y: 14.5 },
         rail: 'right',
         order: 2,
         slots: [{ label: 'Press', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' }]
@@ -490,19 +514,6 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
           { label: 'Right', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' },
           { label: 'Down', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' },
           { label: 'Left', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' }
-        ]
-      },
-      {
-        id: 'warthog_trigger',
-        title: 'Dual-Stage Trigger (TG1 / TG2)',
-        subtitle: 'Buttons 1 & 6',
-        controlType: 'trigger',
-        anchor: { x: 27.5, y: 25.5 },
-        rail: 'right',
-        order: 4,
-        slots: [
-          { label: 'Stage 1 (TG1)', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
-          { label: 'Stage 2 (TG2)', shortTag: 'B6', matchKeys: ['button6'], primaryCode: 'button6' }
         ]
       },
       {
@@ -538,16 +549,15 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     controls: [
       {
         id: 'throttle_axes',
-        title: 'Dual Throttle Levers & Friction',
-        subtitle: 'Z / RotZ / Slider1',
+        title: 'Dual Throttle Levers',
+        subtitle: 'Z / RotZ Axes',
         controlType: 'axis',
-        anchor: { x: 47.0, y: 14.0 },
+        anchor: { x: 46.5, y: 12.5 },
         rail: 'left',
         order: 1,
         slots: [
-          { label: 'Right Throttle', shortTag: 'Z', matchKeys: ['z', 'throttle'], primaryCode: 'z' },
-          { label: 'Left Throttle', shortTag: 'RZ', matchKeys: ['rotz'], primaryCode: 'rotz' },
-          { label: 'Friction Slider', shortTag: 'SL1', matchKeys: ['slider1', 'slider2'], primaryCode: 'slider1' }
+          { label: 'Right Throttle (Z)', shortTag: 'Z', matchKeys: ['z', 'throttle'], primaryCode: 'z' },
+          { label: 'Left Throttle (RotZ)', shortTag: 'RZ', matchKeys: ['rotz'], primaryCode: 'rotz' }
         ]
       },
       {
@@ -555,7 +565,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         title: 'Flaps Lever (UP / MVR / DN)',
         subtitle: 'Buttons 22–23',
         controlType: 'toggle',
-        anchor: { x: 32.5, y: 27.5 },
+        anchor: { x: 33.5, y: 27.5 },
         rail: 'left',
         order: 2,
         slots: [
@@ -574,24 +584,25 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         slots: [
           { label: 'EAC Arm', shortTag: 'B24', matchKeys: ['button24'], primaryCode: 'button24' },
           { label: 'RDR ALTM', shortTag: 'B25', matchKeys: ['button25'], primaryCode: 'button25' },
-          { label: 'AP Engage', shortTag: 'B26', matchKeys: ['button26'], primaryCode: 'button26' },
-          { label: 'AP Path / Alt', shortTag: 'B27/28', matchKeys: ['button27', 'button28'], primaryCode: 'button27' }
+          { label: 'AP Engage / Disengage', shortTag: 'B26', matchKeys: ['button26'], primaryCode: 'button26' },
+          { label: 'LASTE Path (Up)', shortTag: 'B27', matchKeys: ['button27'], primaryCode: 'button27' },
+          { label: 'LASTE Alt (Down)', shortTag: 'B28', matchKeys: ['button28'], primaryCode: 'button28' }
         ]
       },
       {
-        id: 'slew_mic',
-        title: 'Slew Control & MIC Switch',
-        subtitle: 'Zoomed Right Grip (B1–B6, X/Y)',
+        id: 'mic_switch',
+        title: 'MIC Switch (MS)',
+        subtitle: 'Zoomed Right Grip Side (B2–B6)',
         controlType: 'hat4',
-        anchor: { x: 39.5, y: 70.5 },
+        anchor: { x: 24.5, y: 71.0 },
         rail: 'left',
         order: 4,
         slots: [
-          { label: 'Slew Push (SC)', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
-          { label: 'Slew X / Y Axes', shortTag: 'X/Y', matchKeys: ['x', 'y'], primaryCode: 'x' },
-          { label: 'MIC Push', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' },
-          { label: 'MIC Up / Fwd', shortTag: 'B3/4', matchKeys: ['button3', 'button4'], primaryCode: 'button3' },
-          { label: 'MIC Down / Aft', shortTag: 'B5/6', matchKeys: ['button5', 'button6'], primaryCode: 'button5' }
+          { label: 'Push', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' },
+          { label: 'Up', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' },
+          { label: 'Forward / Right', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' },
+          { label: 'Down', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' },
+          { label: 'Aft / Left', shortTag: 'B6', matchKeys: ['button6'], primaryCode: 'button6' }
         ]
       },
       {
@@ -599,7 +610,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         title: 'Speedbrake Switch (SPD)',
         subtitle: 'Zoomed Right Grip (B7–B8)',
         controlType: 'toggle',
-        anchor: { x: 26.5, y: 79.5 },
+        anchor: { x: 26.0, y: 79.5 },
         rail: 'left',
         order: 5,
         slots: [
@@ -608,61 +619,73 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         ]
       },
       {
-        id: 'china_boat',
-        title: 'Boat Switch & China Hat',
-        subtitle: 'Zoomed Right Grip (B9–B12)',
+        id: 'boat_switch',
+        title: 'Boat Switch (BS)',
+        subtitle: 'Zoomed Right Grip (B9–B10)',
         controlType: 'toggle',
-        anchor: { x: 27.0, y: 90.0 },
+        anchor: { x: 26.5, y: 85.5 },
         rail: 'left',
         order: 6,
         slots: [
-          { label: 'Boat Forward', shortTag: 'B9', matchKeys: ['button9'], primaryCode: 'button9' },
-          { label: 'Boat Aft', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' },
-          { label: 'China Hat Fwd', shortTag: 'B11', matchKeys: ['button11'], primaryCode: 'button11' },
-          { label: 'China Hat Aft', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' }
+          { label: 'Forward', shortTag: 'B9', matchKeys: ['button9'], primaryCode: 'button9' },
+          { label: 'Aft', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' }
+        ]
+      },
+      {
+        id: 'china_hat',
+        title: 'China Hat (CH)',
+        subtitle: 'Zoomed Right Grip (B11–B12)',
+        controlType: 'toggle',
+        anchor: { x: 26.5, y: 91.5 },
+        rail: 'left',
+        order: 7,
+        slots: [
+          { label: 'Forward', shortTag: 'B11', matchKeys: ['button11'], primaryCode: 'button11' },
+          { label: 'Aft', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' }
         ]
       },
       {
         id: 'panel_engine',
-        title: 'Engine Fuel & Ign Switches',
+        title: 'Engine Fuel Flow & Operate',
         subtitle: 'Base Panel (B16–B19, B31–B32)',
         controlType: 'switch-bank',
-        anchor: { x: 66.5, y: 22.5 },
+        anchor: { x: 64.5, y: 23.5 },
         rail: 'right',
         order: 1,
         slots: [
-          { label: 'Fuel Flow L / R', shortTag: 'B16/17', matchKeys: ['button16', 'button17'], primaryCode: 'button16' },
-          { label: 'Eng Ign L / R', shortTag: 'B18/19', matchKeys: ['button18', 'button19'], primaryCode: 'button18' },
-          { label: 'Eng Motor L / R', shortTag: 'B31/32', matchKeys: ['button31', 'button32'], primaryCode: 'button31' }
+          { label: 'Fuel Flow Left (NORM)', shortTag: 'B16', matchKeys: ['button16'], primaryCode: 'button16' },
+          { label: 'Fuel Flow Right (NORM)', shortTag: 'B17', matchKeys: ['button17'], primaryCode: 'button17' },
+          { label: 'Eng Oper Left Up (IGN)', shortTag: 'B31', matchKeys: ['button31'], primaryCode: 'button31' },
+          { label: 'Eng Oper Left Down (MOTOR)', shortTag: 'B18', matchKeys: ['button18'], primaryCode: 'button18' },
+          { label: 'Eng Oper Right Up (IGN)', shortTag: 'B32', matchKeys: ['button32'], primaryCode: 'button32' },
+          { label: 'Eng Oper Right Down (MOTOR)', shortTag: 'B19', matchKeys: ['button19'], primaryCode: 'button19' }
         ]
       },
       {
         id: 'panel_apu_lg',
-        title: 'APU, L/G Silence & Idle Detents',
+        title: 'APU, L/G Silence & Idle Cutoffs',
         subtitle: 'Base Panel (B20–B21, B29–B30)',
         controlType: 'switch-bank',
-        anchor: { x: 58.5, y: 31.0 },
+        anchor: { x: 58.0, y: 31.0 },
         rail: 'right',
         order: 2,
         slots: [
           { label: 'APU Start', shortTag: 'B20', matchKeys: ['button20'], primaryCode: 'button20' },
           { label: 'L/G Warn Silence', shortTag: 'B21', matchKeys: ['button21'], primaryCode: 'button21' },
-          { label: 'Throttle Idle R / L', shortTag: 'B29/30', matchKeys: ['button29', 'button30'], primaryCode: 'button29' }
+          { label: 'Throttle Idle / Off R', shortTag: 'B29', matchKeys: ['button29'], primaryCode: 'button29' },
+          { label: 'Throttle Idle / Off L', shortTag: 'B30', matchKeys: ['button30'], primaryCode: 'button30' }
         ]
       },
       {
-        id: 'coolie_hat',
-        title: 'Coolie Switch (CS)',
-        subtitle: 'Zoomed Right Grip (POV Hat 1)',
-        controlType: 'hat4',
-        anchor: { x: 46.5, y: 74.5 },
+        id: 'throttle_friction',
+        title: 'Friction Control Slider',
+        subtitle: 'Base Panel (Slider1)',
+        controlType: 'axis',
+        anchor: { x: 61.5, y: 35.5 },
         rail: 'right',
         order: 3,
         slots: [
-          { label: 'Up', shortTag: '↑', matchKeys: ['hat1_up'], primaryCode: 'hat1_up' },
-          { label: 'Right', shortTag: '→', matchKeys: ['hat1_right'], primaryCode: 'hat1_right' },
-          { label: 'Down', shortTag: '↓', matchKeys: ['hat1_down'], primaryCode: 'hat1_down' },
-          { label: 'Left', shortTag: '←', matchKeys: ['hat1_left'], primaryCode: 'hat1_left' }
+          { label: 'Friction Slider', shortTag: 'SL1', matchKeys: ['slider1', 'slider2'], primaryCode: 'slider1' }
         ]
       },
       {
@@ -670,7 +693,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         title: 'Left Throttle Button (LTB)',
         subtitle: 'Zoomed Left Grip Red (B15)',
         controlType: 'button',
-        anchor: { x: 63.5, y: 74.0 },
+        anchor: { x: 64.0, y: 74.5 },
         rail: 'right',
         order: 4,
         slots: [{ label: 'Press', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' }]
@@ -680,12 +703,41 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
         title: 'Pinky Switch (PS)',
         subtitle: 'Zoomed Left Grip Outer (B13–B14)',
         controlType: 'toggle',
-        anchor: { x: 74.5, y: 83.0 },
+        anchor: { x: 74.5, y: 82.5 },
         rail: 'right',
         order: 5,
         slots: [
-          { label: 'Forward', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' },
-          { label: 'Aft', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' }
+          { label: 'Forward / Up', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' },
+          { label: 'Aft / Down', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' }
+        ]
+      },
+      {
+        id: 'coolie_hat',
+        title: 'Coolie Switch (CS)',
+        subtitle: 'Zoomed Right Grip (POV Hat 1)',
+        controlType: 'hat4',
+        anchor: { x: 37.5, y: 70.5 },
+        rail: 'bottom',
+        order: 1,
+        slots: [
+          { label: 'Up', shortTag: '↑', matchKeys: ['hat1_up'], primaryCode: 'hat1_up' },
+          { label: 'Right', shortTag: '→', matchKeys: ['hat1_right'], primaryCode: 'hat1_right' },
+          { label: 'Down', shortTag: '↓', matchKeys: ['hat1_down'], primaryCode: 'hat1_down' },
+          { label: 'Left', shortTag: '←', matchKeys: ['hat1_left'], primaryCode: 'hat1_left' }
+        ]
+      },
+      {
+        id: 'slew_control',
+        title: 'Slew Control (SC)',
+        subtitle: 'Zoomed Right Grip (B1, X/Y)',
+        controlType: 'axis',
+        anchor: { x: 46.0, y: 73.5 },
+        rail: 'bottom',
+        order: 2,
+        slots: [
+          { label: 'Slew Push', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+          { label: 'Slew X Axis', shortTag: 'X', matchKeys: ['x'], primaryCode: 'x' },
+          { label: 'Slew Y Axis', shortTag: 'Y', matchKeys: ['y'], primaryCode: 'y' }
         ]
       }
     ]

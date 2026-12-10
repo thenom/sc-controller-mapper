@@ -180,6 +180,146 @@ describe('buildVisualChartBindings', () => {
     expect(result.callouts.find(c => c.callout.id === 'rudder_axis')?.totalBindings).toBe(1);
   });
 
+  it('maps Warthog Throttle physical controls (MIC Switch B2-B6, Slew B1/X/Y, Coolie hat1, Friction slider1, IGN B31/B32, MOTOR B18/B19) without uncharted fallout', () => {
+    const WARTHOG_XML = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="MyHotas">
+  <options type="joystick" instance="2" Product="Throttle - HOTAS Warthog {0404044F-0000-0000-0000-504944564944}"/>
+  <actionmap name="seat_general">
+    <action name="v_operator_mode_cycle_forward"><rebind input="js2_ "/></action>
+    <action name="v_toggle_mining_mode"><rebind input="js2_button12"/></action>
+    <action name="v_toggle_scan_mode"><rebind input="js2_button11"/></action>
+  </actionmap>
+  <actionmap name="spaceship_general">
+    <action name="v_flightready"><rebind input="js2_button26"/></action>
+    <action name="v_toggle_all_doorlocks"><rebind input="js2_hat1_up"/></action>
+    <action name="v_toggle_all_doors"><rebind input="js2_button24"/></action>
+  </actionmap>
+  <actionmap name="spaceship_view">
+    <action name="v_view_cycle_fwd"><rebind input="js2_button1"/></action>
+  </actionmap>
+  <actionmap name="spaceship_movement">
+    <action name="v_afterburner"><rebind input="js2_button7"/></action>
+    <action name="v_autoland"><rebind input="js2_button21"/></action>
+    <action name="v_deploy_landing_system"><rebind input="js2_button28"/></action>
+    <action name="v_retract_landing_system"><rebind input="js2_button27"/></action>
+    <action name="v_ifcs_speed_limiter_decrement"><rebind input="js2_button6"/></action>
+    <action name="v_ifcs_speed_limiter_increment"><rebind input="js2_button4"/></action>
+    <action name="v_strafe_forward"><rebind input="js2_rotz"/></action>
+    <action name="v_strafe_lateral"><rebind input="js2_x"/></action>
+    <action name="v_strafe_vertical"><rebind input="js2_y"/></action>
+    <action name="v_strafe_longitudinal_invert"><rebind input="js2_button15"/></action>
+    <action name="v_vtol_off"><rebind input="js2_button22"/></action>
+    <action name="v_vtol_on"><rebind input="js2_button23"/></action>
+  </actionmap>
+  <actionmap name="spaceship_docking">
+    <action name="v_dock_toggle_view"><rebind input="js2_button3"/></action>
+  </actionmap>
+  <actionmap name="spaceship_mining">
+    <action name="v_mining_throttle"><rebind input="js2_slider1"/></action>
+  </actionmap>
+  <actionmap name="turret_advanced">
+    <action name="turret_limiter_abs"><rebind input="js2_z"/></action>
+  </actionmap>
+  <actionmap name="spaceship_power">
+    <action name="v_power_set_off"><rebind input="js2_button18"/></action>
+    <action name="v_power_set_on"><rebind input="js2_button31"/></action>
+    <action name="v_power_set_thrusters_on"><rebind input="js2_button16"/></action>
+  </actionmap>
+  <actionmap name="lights_controller">
+    <action name="v_lights"><rebind input="js2_button32"/></action>
+  </actionmap>
+  <actionmap name="vehicle_driver">
+    <action name="v_mgv_switch_brake_on_idle"><rebind input="js2_button8"/></action>
+  </actionmap>
+  <actionmap name="default">
+    <action name="ui_secondary_select"><rebind input="js2_button2"/></action>
+  </actionmap>
+</ActionMaps>`;
+
+    const doc = ActionMapsParser.parseXML(WARTHOG_XML);
+    const throttle = getVisualTemplateById('warthog-throttle')!;
+    const result = buildVisualChartBindings(doc, 2, throttle);
+
+    // Every mapped button/hat/axis lands on its physical control (0 uncharted, placeholders skipped)
+    expect(result.unchartedBindings).toHaveLength(0);
+
+    // Verify MIC Switch is separated on Left rail with B2-B6 individual slots
+    const mic = result.callouts.find(c => c.callout.id === 'mic_switch');
+    expect(mic?.callout.rail).toBe('left');
+    expect(mic?.totalBindings).toBe(4);
+    expect(mic?.slots.find(s => s.slot.primaryCode === 'button2')?.bindings[0].action.name).toBe('ui_secondary_select');
+    expect(mic?.slots.find(s => s.slot.primaryCode === 'button3')?.bindings[0].action.name).toBe('v_dock_toggle_view');
+    expect(mic?.slots.find(s => s.slot.primaryCode === 'button4')?.bindings[0].action.name).toBe('v_ifcs_speed_limiter_increment');
+    expect(mic?.slots.find(s => s.slot.primaryCode === 'button6')?.bindings[0].action.name).toBe('v_ifcs_speed_limiter_decrement');
+
+    // Verify Slew Control (B1, X, Y) and Coolie Switch (hat1_*) are cleanly separated
+    const slew = result.callouts.find(c => c.callout.id === 'slew_control');
+    expect(slew?.totalBindings).toBe(3);
+    expect(slew?.slots.map(s => s.slot.primaryCode)).toEqual(['button1', 'x', 'y']);
+
+    const coolie = result.callouts.find(c => c.callout.id === 'coolie_hat');
+    expect(coolie?.totalBindings).toBe(1);
+    expect(coolie?.slots[0].bindings[0].action.name).toBe('v_toggle_all_doorlocks');
+
+    // Verify Friction Slider has its own dedicated pin/callout
+    const friction = result.callouts.find(c => c.callout.id === 'throttle_friction');
+    expect(friction?.totalBindings).toBe(1);
+    expect(friction?.slots[0].bindings[0].action.name).toBe('v_mining_throttle');
+
+    // Verify Engine Oper Up = IGN (B31/B32) and Down = MOTOR (B18/B19)
+    const engine = result.callouts.find(c => c.callout.id === 'panel_engine');
+    expect(engine?.slots.find(s => s.slot.primaryCode === 'button31')?.slot.label).toContain('IGN');
+    expect(engine?.slots.find(s => s.slot.primaryCode === 'button32')?.slot.label).toContain('IGN');
+    expect(engine?.slots.find(s => s.slot.primaryCode === 'button18')?.slot.label).toContain('MOTOR');
+    expect(engine?.slots.find(s => s.slot.primaryCode === 'button19')?.slot.label).toContain('MOTOR');
+
+    // Verify all 32 buttons (button1..button32) are uniquely covered across the template
+    const allKeys = new Set(throttle.controls.flatMap(c => c.slots.flatMap(s => s.matchKeys)));
+    for (let n = 1; n <= 32; n++) {
+      expect(allKeys.has(`button${n}`)).toBe(true);
+    }
+  });
+
+  it('maps Warthog Stick with separate Paddle Lever (S4/button4) and Pinkie Button (S3/button3)', () => {
+    const STICK_XML = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="MyHotas">
+  <options type="joystick" instance="1" Product="Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}"/>
+  <actionmap name="spaceship_quantum">
+    <action name="v_toggle_qdrive_engagement"><rebind input="js1_button3"/></action>
+  </actionmap>
+  <actionmap name="spaceship_movement">
+    <action name="v_roll"><rebind input="js1_x"/></action>
+    <action name="v_master_mode_cycle"><rebind input="js1_button5"/></action>
+  </actionmap>
+  <actionmap name="spaceship_weapons">
+    <action name="v_weapon_preset_attack"><rebind input="js1_button6"/></action>
+  </actionmap>
+</ActionMaps>`;
+
+    const doc = ActionMapsParser.parseXML(STICK_XML);
+    const stick = getVisualTemplateById('warthog-stick')!;
+    const result = buildVisualChartBindings(doc, 1, stick);
+
+    expect(result.unchartedBindings).toHaveLength(0);
+    const lever = result.callouts.find(c => c.callout.id === 'pinkie_lever');
+    const pinkyBtn = result.callouts.find(c => c.callout.id === 'pinkie_button');
+    expect(lever).toBeDefined();
+    expect(lever?.totalBindings).toBe(0);
+    expect(lever?.slots[0].slot.matchKeys).toEqual(['button4']);
+
+    expect(pinkyBtn?.totalBindings).toBe(1);
+    expect(pinkyBtn?.slots[0].bindings[0].action.name).toBe('v_toggle_qdrive_engagement');
+
+    // All 19 stick buttons (button1..button19), hat1, and X/Y axes are represented
+    const allKeys = new Set(stick.controls.flatMap(c => c.slots.flatMap(s => s.matchKeys)));
+    for (let n = 1; n <= 19; n++) {
+      expect(allKeys.has(`button${n}`)).toBe(true);
+    }
+    expect(allKeys.has('hat1_up')).toBe(true);
+    expect(allKeys.has('x')).toBe(true);
+    expect(allKeys.has('y')).toBe(true);
+  });
+
   it('categorizes action maps into intuitive visual color groups', () => {
     expect(categorizeActionMap('spaceship_weapons')).toBe('combat');
     expect(categorizeActionMap('spaceship_movement')).toBe('flight');
