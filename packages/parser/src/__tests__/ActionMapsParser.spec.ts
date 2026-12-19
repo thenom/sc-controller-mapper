@@ -77,9 +77,12 @@ describe('ActionMapsParser', () => {
     expect(action.inputs[0].multiTap).toBe(1);
   });
 
-  it('should throw an informative error on malformed or empty XML', () => {
+  it('should throw an informative error on malformed, empty, or wrong-root XML', () => {
     expect(() => ActionMapsParser.parseXML('')).toThrow();
     expect(() => ActionMapsParser.parseXML('<BrokenXml')).toThrow();
+    expect(() => ActionMapsParser.parseXML('<InvalidRoot version="1"/>')).toThrow(
+      /Root element must be <ActionMaps> or <profile>/
+    );
   });
 
   it('should normalize legacy or mock aliases like v_quantum_travel to canonical v_toggle_qdrive_engagement', () => {

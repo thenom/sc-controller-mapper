@@ -436,4 +436,95 @@ describe('HardwareInspector Component', () => {
     expect(screen.getAllByText('js2_button4').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('v_boost').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('handles browser slot pairing controls, capture cancel, orphan badge, and help guide link', () => {
+    const onStartPairing = vi.fn();
+    const onCancelPairing = vi.fn();
+    const onManualPair = vi.fn();
+    const onClearPairing = vi.fn();
+    const onOpenGuide = vi.fn();
+
+    const connectedGamepads = [
+      {
+        index: 0,
+        id: 'VKB Gladiator Right (Vendor: 231d Product: 0200)',
+        displayName: 'VKB Gladiator Right',
+        buttons: 32,
+        axes: 6,
+        vidPid: { vid: '231d', pid: '0200' }
+      }
+    ];
+    const resolvedDevices = [
+      {
+        type: 'joystick' as const,
+        instance: 1,
+        productName: 'Orphan Stick (js1)',
+        displayName: 'Orphan Stick (js1)',
+        inversions: {},
+        isOrphan: true,
+        bindingCount: 3,
+        loadScreenSource: 'missing' as const
+      }
+    ];
+
+    const { rerender } = render(
+      <HardwareInspector
+        doc={doc}
+        selectedDeviceIndex={0}
+        resolvedDevices={resolvedDevices}
+        connectedGamepads={connectedGamepads}
+        pairingSummary={{
+          browserToXml: new Map(),
+          xmlToBrowser: new Map(),
+          ambiguousBrowserIndices: new Set(),
+          unmatchedBrowserIndices: new Set([0])
+        }}
+        onStartPairing={onStartPairing}
+        onCancelPairing={onCancelPairing}
+        onManualPair={onManualPair}
+        onClearPairing={onClearPairing}
+        onOpenGuide={onOpenGuide}
+        onSelectAction={vi.fn()}
+      />
+    );
+
+    // Orphan badge visible
+    expect(screen.getByText(/No <options> in XML/i)).toBeDefined();
+
+    // Identify button triggers onStartPairing
+    fireEvent.click(screen.getByRole('button', { name: /Identify \/ Press Button/i }));
+    expect(onStartPairing).toHaveBeenCalledWith(1);
+
+    // Pairing select invokes onManualPair and onClearPairing
+    const slotSelect = screen.getByLabelText('Browser slot pairing for js1');
+    fireEvent.change(slotSelect, { target: { value: '0' } });
+    expect(onManualPair).toHaveBeenCalledWith(0, 1);
+    fireEvent.change(slotSelect, { target: { value: '' } });
+    expect(onClearPairing).toHaveBeenCalledWith(1);
+
+    // Help modal guide callback
+    fireEvent.click(screen.getByTitle('Learn how the Hardware Inspector works'));
+    fireEvent.click(screen.getByText(/View Visual Domain Map & Full Guide/i));
+    expect(onOpenGuide).toHaveBeenCalledWith('architecture');
+
+    // Rerender in capturing mode and click Cancel
+    rerender(
+      <HardwareInspector
+        doc={doc}
+        selectedDeviceIndex={0}
+        resolvedDevices={resolvedDevices}
+        connectedGamepads={connectedGamepads}
+        pairingTargetJs={1}
+        onStartPairing={onStartPairing}
+        onCancelPairing={onCancelPairing}
+        onManualPair={onManualPair}
+        onClearPairing={onClearPairing}
+        onOpenGuide={onOpenGuide}
+        onSelectAction={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/Press any button on the physical stick for XML js1/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancelPairing).toHaveBeenCalledTimes(1);
+  });
 });

@@ -343,4 +343,66 @@ describe('DeviceRack Component', () => {
     fireEvent.click(unmatchedBtn);
     expect(onOpenVisualMap).toHaveBeenCalledWith(2);
   });
+
+  it('handles pairing capture cancel, manual pairing reset/clear, and guide overlay callbacks', () => {
+    const onCancelPairing = vi.fn();
+    const onClearPairing = vi.fn();
+    const onManualPair = vi.fn();
+    const onOpenGuide = vi.fn();
+
+    const connectedGamepads = [
+      {
+        index: 0,
+        id: 'VKBsim Gladiator EVO R (Vendor: 231d Product: 0200)',
+        displayName: 'VKBsim Gladiator EVO R',
+        buttons: 32,
+        axes: 6,
+        vidPid: { vid: '231d', pid: '0200' }
+      }
+    ];
+
+    render(
+      <DeviceRack
+        devices={sampleDevices}
+        mapping={new Map([[1, 1], [2, 2]])}
+        onMappingChange={vi.fn()}
+        activeGamepadIds={[]}
+        connectedGamepads={connectedGamepads}
+        pairingTargetJs={1}
+        pairingSummary={{
+          browserToXml: new Map([[0, { xmlInstance: 2, origin: 'manual' }]]),
+          xmlToBrowser: new Map([[2, { browserIndex: 0, origin: 'manual' }]]),
+          ambiguousBrowserIndices: new Set(),
+          unmatchedBrowserIndices: new Set()
+        }}
+        onCancelPairing={onCancelPairing}
+        onManualPair={onManualPair}
+        onClearPairing={onClearPairing}
+        onOpenGuide={onOpenGuide}
+      />
+    );
+
+    // Capturing state on js1 displays prompt and Cancel button
+    expect(screen.getByText(/Press any button on this stick to pair/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancelPairing).toHaveBeenCalledTimes(1);
+
+    // Verified manual pairing on js2 displays Reset button and clearing via select calls onClearPairing
+    expect(screen.getByText(/Browser Slot #0 \(Verified\)/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(onClearPairing).toHaveBeenCalledWith(2);
+
+    const slotSelectJs2 = screen.getByLabelText('Pair browser gamepad to XML js2');
+    fireEvent.change(slotSelectJs2, { target: { value: '' } });
+    expect(onClearPairing).toHaveBeenCalledTimes(2);
+
+    // Legend guide button
+    fireEvent.click(screen.getByText(/View Domain Diagram/i));
+    expect(onOpenGuide).toHaveBeenCalledWith('architecture');
+
+    // Help modal guide button
+    fireEvent.click(screen.getByTitle(/Learn what the Device Rack does/i));
+    fireEvent.click(screen.getByText(/Open Domain Diagram & pp_resortdevices Guide/i));
+    expect(onOpenGuide).toHaveBeenCalledWith('swapped-sticks');
+  });
 });

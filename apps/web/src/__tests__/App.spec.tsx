@@ -485,4 +485,184 @@ describe('App Main Component', () => {
       expect(screen.queryByText(/Remove Obsolete Action \(v_ifcs_toggle_cruise_control\)/i)).toBeNull();
     });
   });
+
+  it('opens and closes Privacy Policy modal and Guides & FAQ overlay from strip and footer', () => {
+    render(<App />);
+
+    // Open Privacy modal via footer link
+    fireEvent.click(screen.getByTestId('footer-privacy-link'));
+    const privacyModal = screen.getByTestId('privacy-policy-modal');
+    expect(privacyModal).toBeDefined();
+    expect(screen.getByText(/100% Client-Side XML & Gamepad Processing/i)).toBeDefined();
+
+    // Close via X button
+    fireEvent.click(screen.getByLabelText('Close privacy modal'));
+    expect(screen.queryByTestId('privacy-policy-modal')).toBeNull();
+
+    // Reopen and close via Close button
+    fireEvent.click(screen.getByTestId('footer-privacy-link'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('privacy-policy-modal')).toBeNull();
+
+    // Open Guides overlay via footer link and each Guides Hub Strip card
+    fireEvent.click(screen.getByTestId('footer-guides-link'));
+    expect(screen.getByTestId('guide-overlay-modal')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('guide-overlay-modal')).toBeNull();
+
+    const stripCards = [
+      /Domain Map & Stick IDs/i,
+      /pp_resortdevices & Swaps/i,
+      /Which scbind Tool\?/i,
+      /Conflicts & XML FAQ/i
+    ];
+    for (const label of stripCards) {
+      fireEvent.click(screen.getByText(label));
+      expect(screen.getByTestId('guide-overlay-modal')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    }
+  });
+
+  it('stages device swaps, toggles Export ID preview banner, and resets swaps', () => {
+    const { container } = render(<App />);
+
+    const cards = container.querySelectorAll('[draggable="true"]');
+    expect(cards.length).toBe(2);
+    const dataTransfer = { setData: vi.fn(), getData: vi.fn() };
+
+    fireEvent.dragStart(cards[0], { dataTransfer });
+    fireEvent.dragOver(cards[1]);
+    fireEvent.drop(cards[1], { dataTransfer });
+
+    const banner = screen.getByTestId('swap-preview-banner');
+    expect(banner.textContent).toContain('Viewing: Original XML IDs');
+
+    // Toggle preview ON
+    fireEvent.click(screen.getByTestId('toggle-swap-preview'));
+    expect(banner.textContent).toContain('Viewing: Export Target IDs');
+
+    // Reset swaps via banner button
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Swaps' }));
+    expect(screen.queryByTestId('swap-preview-banner')).toBeNull();
+  });
+
+  it('applies a new device configuration from Hardware Studio into the active profile', () => {
+    render(<App />);
+
+    // Open Hardware Studio
+    fireEvent.click(screen.getByText('Add / Configure Device'));
+    expect(screen.getByText(/HARDWARE STUDIO • DEVICE CONFIGURATION GENERATOR/i)).toBeDefined();
+
+    // Select Rudder Pedals preset (instance 3, adding a brand-new device to doc.devices)
+    const templateSelect = screen.getByDisplayValue(/VKB Gladiator EVO Omni-Throttle/i);
+    fireEvent.change(templateSelect, {
+      target: { value: 'Thrustmaster TPR / TFRP Rudder Pedals' }
+    });
+
+    // Click Apply <options> to Active Profile (adds brand-new js3)
+    fireEvent.click(screen.getByRole('button', { name: /Apply <options> to Active Profile/i }));
+
+    // Hardware Studio closes and js3 device card appears in Device Rack
+    expect(screen.queryByText(/HARDWARE STUDIO • DEVICE CONFIGURATION GENERATOR/i)).toBeNull();
+    expect(screen.getByText('XML ID: js3')).toBeDefined();
+    expect(screen.getByText(/T-Rudder \/ TPR Pedals/i)).toBeDefined();
+
+    // Reopen Hardware Studio and update existing js2 device
+    fireEvent.click(screen.getByText('Add / Configure Device'));
+    fireEvent.change(screen.getByDisplayValue(/Thrustmaster TPR \/ TFRP Rudder Pedals/i), {
+      target: { value: 'VKB Gladiator EVO Omni-Throttle OTA (Left 6DOF)' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Apply <options> to Active Profile/i }));
+    expect(screen.getAllByText(/VKBsim Gladiator EVO L OTA/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('jumps from Conflict Diagnostics and Hardware Inspector directly to filtered Keybinding Matrix', () => {
+    render(<App />);
+
+    // 1. Conflict Diagnostics -> click action link to jump to Matrix
+    fireEvent.click(screen.getByRole('button', { name: /Conflict Diagnostics/i }));
+    const conflictActionBtn = screen.getAllByTitle('Jump to source action in binding table')[0];
+    fireEvent.click(conflictActionBtn);
+    expect(screen.getByText('Keybinding Matrix & Rebind Engine')).toBeDefined();
+
+    // 2. Device Inspector -> click bound button (Button 4 -> v_boost) -> jump to Matrix
+    fireEvent.click(screen.getByRole('button', { name: /Device Inspector & Live HUD/i }));
+    fireEvent.click(screen.getByTitle('Physical Button 4 (XML: js1_button4)'));
+    fireEvent.click(screen.getAllByTitle('Jump to action in keybinding matrix')[0]);
+    expect(screen.getByText('Keybinding Matrix & Rebind Engine')).toBeDefined();
+  });
+
+  it('opens Visual Binding Map from Device Rack, launches inline Binding Editor, and saves edits', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('open-visual-map-js1'));
+    const visualModal = screen.getByTestId('joystick-visual-map-modal');
+    expect(visualModal).toBeDefined();
+
+    // Click an action entry inside the visual map to open BindingEditorModal on top
+    const triggerCallout = screen.getByTestId('visual-callout-main_trigger');
+    const actionBtn = triggerCallout.querySelector('button[title*="Edit"]') || triggerCallout.querySelector('button');
+    if (actionBtn) {
+      fireEvent.click(actionBtn);
+      expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /Close Chart/i }));
+    expect(screen.queryByTestId('joystick-visual-map-modal')).toBeNull();
+  });
+
+  it('runs multiple WebMCP diagnostic tools from Contributor Tools modal and handles manual gamepad pairing', async () => {
+    const mockGamepad: any = {
+      index: 0,
+      id: 'VKBsim Gladiator EVO (Vendor: 231d Product: 0200)',
+      connected: true,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+      axes: [0, 0, 0, 0]
+    };
+    const originalGetGamepads = navigator.getGamepads;
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => [mockGamepad]
+    });
+
+    try {
+      render(<App />);
+      // Dispatch gamepadconnected so useBrowserGamepads picks up the mock controller immediately
+      fireEvent(window, new Event('gamepadconnected'));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Pair browser gamepad to XML js1')).toBeDefined();
+      });
+
+      // Manually pair browser slot 0 to js1, then clear pairing
+      const pairSelect = screen.getByLabelText('Pair browser gamepad to XML js1');
+      fireEvent.change(pairSelect, { target: { value: '0' } });
+      await waitFor(() => {
+        expect(screen.getByText(/Browser Slot #0 \(Verified\)/i)).toBeDefined();
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+      // Open Contributor Tools via WebMCP badge and execute diagnostic tools
+      fireEvent.click(screen.getByTestId('webmcp-header-badge'));
+      const toolSelect = screen.getByLabelText('Select WebMCP tool to test');
+      fireEvent.change(toolSelect, { target: { value: 'audit_conflicts' } });
+      fireEvent.click(screen.getByRole('button', { name: /Run Tool/i }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('webmcp-test-output').textContent).toContain('hasFatalConflicts');
+      });
+
+      // Also test closing Contributor Tools via X icon
+      const closeIcons = screen.getAllByRole('button').filter(b => b.querySelector('.lucide-x'));
+      if (closeIcons.length > 0) {
+        fireEvent.click(closeIcons[closeIcons.length - 1]);
+      }
+    } finally {
+      Object.defineProperty(navigator, 'getGamepads', {
+        configurable: true,
+        value: originalGetGamepads
+      });
+    }
+  });
 });

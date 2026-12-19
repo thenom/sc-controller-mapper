@@ -21,6 +21,12 @@ import (
 const Version = "1.0.0"
 
 func main() {
+	if err := run(os.Args[1:]); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(rawArgs []string) error {
 	var (
 		gamePathFlag      string
 		outputFlag        string
@@ -35,7 +41,7 @@ func main() {
 		gameBuildDateFlag string
 	)
 
-	fs := flag.NewFlagSet("sc-daemon", flag.ExitOnError)
+	fs := flag.NewFlagSet("sc-daemon", flag.ContinueOnError)
 
 	fs.StringVar(&gamePathFlag, "game-path", "", "Path to Star Citizen install directory (e.g. D:\\Games\\Roberts Space Industries\\StarCitizen) or Data.p4k file")
 	fs.StringVar(&gamePathFlag, "p", "", "Shorthand for --game-path")
@@ -76,7 +82,7 @@ func main() {
 		fmt.Println("  ./daemon/bin/sc-daemon serve --port=8765")
 	}
 
-	args := os.Args[1:]
+	args := rawArgs
 	var subCmd string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		subCmd = strings.ToLower(args[0])
@@ -85,7 +91,7 @@ func main() {
 
 	if subCmd == "help" {
 		fs.Usage()
-		return
+		return nil
 	}
 
 	if subCmd == "serve" {
@@ -93,16 +99,19 @@ func main() {
 	}
 
 	if err := fs.Parse(args); err != nil {
-		log.Fatalf("Error parsing flags: %v", err)
+		if err == flag.ErrHelp {
+			return nil
+		}
+		return fmt.Errorf("Error parsing flags: %w", err)
 	}
 
 	if versionFlag {
 		fmt.Printf("sc-daemon v%s\n", Version)
-		return
+		return nil
 	}
 
 	if updateProjectFlag && strings.TrimSpace(gameBranchFlag) == "" {
-		log.Fatalf("[daemon] Fatal: --game-branch (-gb) is required when running --update-project (-u) (e.g. -gb \"sc-alpha-4.10.3\").\n" +
+		return fmt.Errorf("[daemon] Fatal: --game-branch (-gb) is required when running --update-project (-u) (e.g. -gb \"sc-alpha-4.10.3\").\n" +
 			"         CIG's internal build_manifest.id retains the base stream name (e.g. sc-alpha-4.10.0) across point releases.\n" +
 			"         Explicitly pass the target patch branch so the web UI displays the accurate Star Citizen release version.")
 	}
@@ -110,7 +119,7 @@ func main() {
 	if strings.TrimSpace(gameBranchFlag) != "" {
 		normalizedBranch, err := locator.ValidateAndNormalizeGameBranch(gameBranchFlag)
 		if err != nil {
-			log.Fatalf("[daemon] Fatal: %v", err)
+			return fmt.Errorf("[daemon] Fatal: %w", err)
 		}
 		gameBranchFlag = normalizedBranch
 	}
@@ -187,7 +196,7 @@ func main() {
 		}
 
 		if gameData == nil && !runDaemonFlag && !updateProjectFlag {
-			log.Fatalf("[daemon] Fatal: Cannot proceed without a valid game path or game-data.json. Use --game-path=\"...\" or --p4k=\"...\"")
+			return fmt.Errorf("[daemon] Fatal: Cannot proceed without a valid game path or game-data.json. Use --game-path=\"...\" or --p4k=\"...\"")
 		}
 	}
 
@@ -196,7 +205,7 @@ func main() {
 		fmt.Printf("[daemon] Generating master action catalog for project at '%s'...\n", projectRootFlag)
 		cat, err := catalog.GenerateCatalogFromGameData(gameData.DefaultProfileXML, gameData.Localization)
 		if err != nil {
-			log.Fatalf("[daemon] Fatal error generating action catalog: %v\n", err)
+			return fmt.Errorf("[daemon] Fatal error generating action catalog: %w", err)
 		}
 
 		meta := catalog.CatalogMetadata{
@@ -207,7 +216,7 @@ func main() {
 		}
 		written, err := catalog.UpdateProjectCatalogFiles(projectRootFlag, cat, meta)
 		if err != nil {
-			log.Fatalf("[daemon] Fatal error updating project catalog files: %v\n", err)
+			return fmt.Errorf("[daemon] Fatal error updating project catalog files: %w", err)
 		}
 		totalActions := 0
 		for _, m := range cat {
@@ -234,6 +243,7 @@ func main() {
 	if runDaemonFlag {
 		startHTTPServer(daemonPortFlag, gameData)
 	}
+	return nil
 }
 
 // VersionOverrides allows manual CLI specification of game version details
@@ -352,7 +362,7 @@ func writeOutputFile(path string, data *config.GameDataConfig) error {
 	return nil
 }
 
-func startHTTPServer(port int, initialData *config.GameDataConfig) {
+func newHTTPHandler(initialData *config.GameDataConfig) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// Health check
@@ -389,6 +399,11 @@ func startHTTPServer(port int, initialData *config.GameDataConfig) {
 		json.NewEncoder(w).Encode(&out)
 	})
 
+	return mux
+}
+
+func startHTTPServer(port int, initialData *config.GameDataConfig) {
+	mux := newHTTPHandler(initialData)
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	fmt.Printf("[daemon] Running HTTP daemon v%s on http://%s\n", Version, addr)
 	log.Fatal(http.ListenAndServe(addr, mux))

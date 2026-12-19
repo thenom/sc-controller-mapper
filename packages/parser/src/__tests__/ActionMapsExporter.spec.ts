@@ -209,4 +209,56 @@ describe('ActionMapsExporter', () => {
     expect(exported).toContain('<action name="v_pitch">');
     expect(exported).toContain('<rebind input=""/>');
   });
+
+  it('serializes multiTap > 1, ProductGUID, XML-escaped attributes, and multi-modifier chord rewrites', () => {
+    const doc = {
+      version: 1,
+      profileName: 'Pilot & Co "Alpha" <Test>',
+      devices: [
+        {
+          type: 'joystick' as const,
+          instance: 1,
+          productName: 'Stick & Throttle <1>',
+          productGuid: '{GUID-1234-ABCD}',
+          inversions: { pitch: false }
+        }
+      ],
+      actionMaps: {
+        spaceship_movement: {
+          name: 'spaceship_movement',
+          actions: {
+            v_atc_request: {
+              name: 'v_atc_request',
+              inputs: [
+                {
+                  input: 'lctrl+lalt+js1_button7',
+                  devicePrefix: 'js1' as const,
+                  hardwareKey: 'button7',
+                  modifiers: ['lctrl', 'lalt'],
+                  bindType: 'rebind' as const,
+                  multiTap: 2
+                },
+                {
+                  input: 'kb1_f3',
+                  devicePrefix: 'kb1' as const,
+                  hardwareKey: 'f3',
+                  bindType: 'addbind' as const,
+                  multiTap: 1
+                }
+              ]
+            }
+          }
+        }
+      }
+    };
+
+    const swapMap = new Map<number, number>([[1, 3]]);
+    const exported = ActionMapsExporter.exportToXML(doc, swapMap);
+
+    expect(exported).toContain('profileName="Pilot &amp; Co &quot;Alpha&quot; &lt;Test&gt;"');
+    expect(exported).toContain('Product="Stick &amp; Throttle &lt;1&gt;" ProductGUID="{GUID-1234-ABCD}"');
+    expect(exported).toContain('<pitch invert="0"/>');
+    expect(exported).toContain('<rebind input="lctrl+lalt+js3_button7" multiTap="2"/>');
+    expect(exported).toContain('<addbind input="kb1_f3"/>');
+  });
 });

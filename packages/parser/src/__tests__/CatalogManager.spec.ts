@@ -166,5 +166,17 @@ describe('CatalogManager', () => {
     const upperUnbound = manager.getUnboundActions(doc, 'SPACESHIP_MOVEMENT');
     expect(lowerUnbound.length).toBeGreaterThan(0);
     expect(upperUnbound.length).toBe(lowerUnbound.length);
+
+    // Custom catalog with mixed-case map key (like CryEngine's IFCS_controls)
+    const mixedCatalogManager = new CatalogManager({
+      IFCS_Controls: {
+        mapName: 'IFCS_Controls',
+        label: 'IFCS Controls',
+        domain: 'flight',
+        actions: []
+      }
+    });
+    expect(mixedCatalogManager.getActionMap('ifcs_controls')?.mapName).toBe('IFCS_Controls');
+    expect(mixedCatalogManager.getActionMap('nonexistent_map')).toBeUndefined();
   });
 });
