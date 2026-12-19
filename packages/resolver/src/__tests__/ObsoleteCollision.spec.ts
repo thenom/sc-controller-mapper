@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ConflictResolver } from '../ConflictResolver';
+import { RedundancyEvaluator } from '../RedundancyEvaluator';
 import { ConflictSeverity } from '@sc-mapping/shared-types';
 import type { ActionBinding, BindingInput, ActionMapsDocument } from '@sc-mapping/shared-types';
 
@@ -125,5 +126,93 @@ describe('Obsolete Action Collision & Diagnostic Hierarchy', () => {
     );
     expect(standaloneDeprecated).toBeDefined();
     expect(standaloneDeprecated?.sharedInput).toBe('js1_button9');
+  });
+
+  it('should detect dual obsolete action collisions when both actions are deprecated', () => {
+    const legacyA: ActionBinding = {
+      name: 'v_ifcs_toggle_cruise_control',
+      inputs: [mockInput('js1_button6', 'rebind', 'press')]
+    };
+    const legacyB: ActionBinding = {
+      name: 'v_target_match_vel',
+      inputs: [mockInput('js1_button6', 'rebind', 'press')]
+    };
+
+    const result = ConflictResolver.evaluateActions(
+      'spaceship_movement',
+      legacyA,
+      'spaceship_movement',
+      legacyB
+    );
+    expect(result.severity).toBe(ConflictSeverity.Fatal);
+    expect(result.conflictType).toBe('obsolete_collision');
+    expect(result.deprecatedAction).toBe('v_ifcs_toggle_cruise_control, v_target_match_vel');
+    expect(result.reason).toContain('Dual Obsolete Action Collision');
+  });
+
+  it('should respect deviceFilter in auditDocument for both pairwise collisions and standalone deprecated actions', () => {
+    const doc: ActionMapsDocument = {
+      version: 1,
+      profileName: 'device_filter_test',
+      devices: [],
+      actionMaps: {
+        spaceship_movement: {
+          name: 'spaceship_movement',
+          actions: {
+            v_boost: {
+              name: 'v_boost',
+              inputs: [
+                mockInput('js1_button1', 'rebind', 'press'),
+                mockInput('kb1_lshift', 'addbind', 'press')
+              ]
+            },
+            v_space_brake: {
+              name: 'v_space_brake',
+              inputs: [
+                mockInput('js1_button2', 'rebind', 'press'),
+                mockInput('kb1_lshift', 'addbind', 'press')
+              ]
+            },
+            v_cruise_control: {
+              name: 'v_cruise_control',
+              inputs: [
+                mockInput('js1_button9', 'rebind', 'press'),
+                mockInput('kb1_c', 'addbind', 'press')
+              ]
+            }
+          }
+        }
+      }
+    };
+
+    // Under 'js' filter, the kb1_lshift collision and kb1_c deprecated entry must be skipped
+    const jsReport = ConflictResolver.auditDocument(doc, { deviceFilter: 'js' });
+    expect(jsReport.conflicts.some(c => c.sharedInput === 'kb1_lshift')).toBe(false);
+    expect(jsReport.conflicts.some(c => c.sharedInput === 'kb1_c')).toBe(false);
+    expect(jsReport.conflicts.some(c => c.sharedInput === 'js1_button9' && c.conflictType === 'deprecated')).toBe(true);
+
+    // Under 'kb' filter, kb1_lshift collision and kb1_c deprecated entry must be included
+    const kbReport = ConflictResolver.auditDocument(doc, { deviceFilter: 'kb' });
+    expect(kbReport.conflicts.some(c => c.sharedInput === 'kb1_lshift')).toBe(true);
+    expect(kbReport.conflicts.some(c => c.sharedInput === 'kb1_c' && c.conflictType === 'deprecated')).toBe(true);
+  });
+
+  it('should evaluate subsumed action pairs symmetrically and expose deprecated action registry', () => {
+    const forward = RedundancyEvaluator.checkSubsumedPair('v_flightready', 'v_power_set_on');
+    expect(forward.isRedundant).toBe(true);
+    expect(forward.masterAction).toBe('v_flightready');
+    expect(forward.subsumedAction).toBe('v_power_set_on');
+
+    const reverse = RedundancyEvaluator.checkSubsumedPair('v_power_set_on', 'v_flightready');
+    expect(reverse.isRedundant).toBe(true);
+    expect(reverse.masterAction).toBe('v_flightready');
+    expect(reverse.subsumedAction).toBe('v_power_set_on');
+
+    const unrelated = RedundancyEvaluator.checkSubsumedPair('v_pitch', 'v_yaw');
+    expect(unrelated.isRedundant).toBe(false);
+
+    const deprecatedRegistry = RedundancyEvaluator.getDeprecatedActions();
+    expect(deprecatedRegistry['v_ifcs_toggle_cruise_control']).toBeDefined();
+    expect(deprecatedRegistry['v_toggle_quantum_mode']).toBeDefined();
   });
 });

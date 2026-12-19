@@ -55,7 +55,8 @@ sc-mapping/
 │           ├── public/           # images/hardware/* (transparent real-hardware PNG cutouts + ATTRIBUTION.md), guides.html, privacy.html, sitemap.xml
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
-│   └── app-workflow.spec.ts      # Complete user journey tests (presets, matrix, modals, XML export)
+│   ├── app-workflow.spec.ts      # Core user journey tests (presets, matrix, modals, XML export)
+│   └── advanced-workflows.spec.ts # Deep E2E tests (unbinds, chords, swap exports, Hardware Studio, Gamepad API pairing, Visual Map inline edits)
 ├── infra/                        # OpenTofu infrastructure as code
 │   └── tofu/                     # Cloudflare Pages, DNS & Zero Trust Access configuration
 ├── scripts/                      # Pre-commit security gates and developer utilities

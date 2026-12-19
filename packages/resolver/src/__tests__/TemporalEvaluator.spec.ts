@@ -95,4 +95,44 @@ describe('TemporalEvaluator', () => {
     const evalResult = TemporalEvaluator.evaluate(rawCycle, inputA, rawQdrive, inputB);
     expect(evalResult.severity).toBe(ConflictSeverity.None);
   });
+
+  it('should resolve fallback activation modes from label/description cues and naming suffixes for non-catalog actions', () => {
+    const labelHold: ActionBinding = {
+      name: 'custom_unknown_a',
+      label: 'Activate Shield Overdrive (Hold)',
+      inputs: []
+    };
+    const descLongPress: ActionBinding = {
+      name: 'custom_unknown_b',
+      description: 'Requires long press to engage',
+      inputs: []
+    };
+    const suffixHold: ActionBinding = { name: 'custom_overdrive_hold', inputs: [] };
+    const suffixLong: ActionBinding = { name: 'custom_overdrive_long', inputs: [] };
+    const suffixDelayed: ActionBinding = { name: 'custom_overdrive_delayed', inputs: [] };
+    const suffixTap: ActionBinding = { name: 'custom_overdrive_tap', inputs: [] };
+    const plainAction: ActionBinding = { name: 'custom_overdrive_plain', inputs: [] };
+
+    const blankInput = mockInput('js1_button8', 'rebind');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(labelHold, blankInput)).toBe('delayed_press');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(descLongPress, blankInput)).toBe('delayed_press');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(suffixHold, blankInput)).toBe('delayed_press');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(suffixLong, blankInput)).toBe('delayed_press');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(suffixDelayed, blankInput)).toBe('delayed_press');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(suffixTap, blankInput)).toBe('tap');
+    expect(TemporalEvaluator.resolveEffectiveActivationMode(plainAction, blankInput)).toBe('press');
+  });
+
+  it('should detect Rule A latency warning for double_tap vs press and allow compatible non-interfering modes', () => {
+    const doubleTapInput = mockInput('js1_button6', 'rebind', 'double_tap');
+    const pressInput = mockInput('js1_button6', 'rebind', 'press');
+    const smartToggleInput = mockInput('js1_button6', 'rebind', 'smart_toggle');
+
+    const ruleAResult = TemporalEvaluator.evaluate(baseActionA, doubleTapInput, baseActionB, pressInput);
+    expect(ruleAResult.severity).toBe(ConflictSeverity.Warning);
+    expect(ruleAResult.reason).toContain('Input Latency Penalty');
+
+    const compatibleResult = TemporalEvaluator.evaluate(baseActionA, smartToggleInput, baseActionB, pressInput);
+    expect(compatibleResult.severity).toBe(ConflictSeverity.None);
+  });
 });
