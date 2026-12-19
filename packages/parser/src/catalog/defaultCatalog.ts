@@ -1,10 +1,10 @@
 import type { MasterActionCatalog, GameMetadata } from "@sc-mapping/shared-types";
 
 export const GAME_METADATA: GameMetadata = {
-  "gameVersion": "4.10.201.48085",
-  "gameBranch": "sc-alpha-4.10.3",
-  "gameBuildDate": "Wed Nov 18 2026",
-  "extractedAt": "2026-11-27T16:51:21Z"
+  "gameVersion": "5.0.205.33738",
+  "gameBranch": "sc-alpha-5.0.0",
+  "gameBuildDate": "Fri Dec 18 2026",
+  "extractedAt": "2026-12-19T10:57:40Z"
 };
 
 export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
@@ -1665,14 +1665,14 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "name": "throw_overhand",
         "label": "Throw - Overarm \u0026 Two-Handed",
         "category": "Player",
-        "defaultActivationMode": "hold",
+        "defaultActivationMode": "hold_no_retrigger",
         "defaultMultiTap": 1
       },
       {
         "name": "throw_underhand",
         "label": "Throw - Underarm",
         "category": "Player",
-        "defaultActivationMode": "hold",
+        "defaultActivationMode": "hold_no_retrigger",
         "defaultMultiTap": 1
       },
       {
@@ -3031,6 +3031,14 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "defaultMultiTap": 1
       },
       {
+        "name": "hmd_theater_screen_move",
+        "label": "[Experimental] VR - Move Theater Mode Screen (Hold)",
+        "category": "Player Input Optical Tracking",
+        "description": "While held, the Theater Mode screen moves in front of you. It stays there when you release.",
+        "defaultActivationMode": "hold",
+        "defaultMultiTap": 1
+      },
+      {
         "name": "hmd_lens_display_toggle",
         "label": "[Experimental] VR - Visor Toggle On / Off",
         "category": "Player Input Optical Tracking",
@@ -3165,7 +3173,7 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Toggle Mining Operator Mode",
         "category": "ShipSystems",
         "description": "Mining Mode Toggle",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
@@ -3173,7 +3181,7 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Toggle Salvage Operator Mode",
         "category": "ShipSystems",
         "description": "Activate salvage mode when seated.",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
@@ -3181,14 +3189,14 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Cycle Industrial Operator Modes",
         "category": "ShipSystems",
         "description": "Next Industrial Mode",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
         "name": "v_toggle_refuel_mode",
         "label": "Toggle Refuel Operator Mode",
         "category": "ShipSystems",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
@@ -3196,14 +3204,14 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Toggle Scanning Operator Mode",
         "category": "ShipSystems",
         "description": "Scanning Mode Toggle",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
         "name": "v_toggle_quantum_mode",
         "label": "Toggle Quantum Operator Mode",
         "category": "ShipSystems",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1,
         "masterFlightMode": "NAV"
       },
@@ -3211,21 +3219,21 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "name": "v_toggle_missile_mode",
         "label": "Toggle Missile Operator Mode",
         "category": "ShipSystems",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
         "name": "v_toggle_guns_mode",
         "label": "Toggle Guns Operator Mode",
         "category": "ShipSystems",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
         "name": "v_toggle_flight_mode",
         "label": "Toggle Flight Operator Mode",
         "category": "ShipSystems",
-        "defaultActivationMode": "press",
+        "defaultActivationMode": "tap",
         "defaultMultiTap": 1
       },
       {
@@ -3345,6 +3353,76 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Light Amplification Off",
         "category": "Seat General",
         "defaultActivationMode": "tap",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_toggle_all_doors",
+        "label": "Open/Close Doors (Toggle)",
+        "category": "VehicleActions",
+        "description": "Toggle Open/Close Doors",
+        "defaultActivationMode": "tap",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_open_all_doors",
+        "label": "Open All Doors",
+        "category": "Seat \u0026 Access",
+        "description": "Open All Doors",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_close_all_doors",
+        "label": "Close All Doors",
+        "category": "Seat \u0026 Access",
+        "description": "Close All Doors",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_toggle_all_doorlocks",
+        "label": "Lock/Unlock Doors (Toggle)",
+        "category": "VehicleActions",
+        "description": "Toggle Lock/Unlock Doors",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_lock_all_doors",
+        "label": "Lock All Doors",
+        "category": "Seat \u0026 Access",
+        "description": "Lock All Doors",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_unlock_all_doors",
+        "label": "Unlock All Doors",
+        "category": "Seat \u0026 Access",
+        "description": "Unlock All Doors",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_toggle_all_portlocks",
+        "label": "Port Lock Toggle All",
+        "category": "VehicleActions",
+        "description": "Toggle Open/Close Ports",
+        "defaultActivationMode": "tap",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_lock_all_ports",
+        "label": "Port Lock All",
+        "category": "Seat General",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "v_unlock_all_ports",
+        "label": "Port Unlock All",
+        "category": "Seat General",
+        "defaultActivationMode": "press",
         "defaultMultiTap": 1
       }
     ]
@@ -3534,76 +3612,6 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Flight / Systems Ready",
         "category": "ShipSystems",
         "description": "Flight / Systems Ready",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_toggle_all_doors",
-        "label": "Open/Close Doors (Toggle)",
-        "category": "VehicleActions",
-        "description": "Toggle Open/Close Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_open_all_doors",
-        "label": "Open All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Open All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_close_all_doors",
-        "label": "Close All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Close All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_toggle_all_doorlocks",
-        "label": "Lock/Unlock Doors (Toggle)",
-        "category": "VehicleActions",
-        "description": "Toggle Lock/Unlock Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_lock_all_doors",
-        "label": "Lock All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Lock All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_unlock_all_doors",
-        "label": "Unlock All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Unlock All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_toggle_all_portlocks",
-        "label": "Port Lock Toggle All",
-        "category": "VehicleActions",
-        "description": "Toggle Open/Close Ports",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_lock_all_ports",
-        "label": "Port Lock All",
-        "category": "Spaceship General",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_unlock_all_ports",
-        "label": "Port Unlock All",
-        "category": "Spaceship General",
         "defaultActivationMode": "press",
         "defaultMultiTap": 1
       },
@@ -6873,6 +6881,20 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "category": "Turret Advanced",
         "defaultActivationMode": "press",
         "defaultMultiTap": 1
+      },
+      {
+        "name": "turret_remote_cycle_next",
+        "label": "Next Remote Turret",
+        "category": "Turret Advanced",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
+      },
+      {
+        "name": "turret_remote_cycle_prev",
+        "label": "Previous Remote Turret",
+        "category": "Turret Advanced",
+        "defaultActivationMode": "press",
+        "defaultMultiTap": 1
       }
     ]
   },
@@ -6985,20 +7007,6 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Turret Gyro Stabilization (Toggle)",
         "category": "Turret Movement",
         "description": "Turret Gyro Stabilization (Toggle)",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "turret_remote_cycle_next",
-        "label": "Next Remote Turret",
-        "category": "Turret Movement",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "turret_remote_cycle_prev",
-        "label": "Previous Remote Turret",
-        "category": "Turret Movement",
         "defaultActivationMode": "press",
         "defaultMultiTap": 1
       }
@@ -7372,76 +7380,6 @@ export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
         "label": "Flight / Systems Ready",
         "category": "ShipSystems",
         "description": "Flight / Systems Ready",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_toggle_all_doors",
-        "label": "Open/Close Doors (Toggle)",
-        "category": "VehicleActions",
-        "description": "Toggle Open/Close Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_open_all_doors",
-        "label": "Open All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Open All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_close_all_doors",
-        "label": "Close All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Close All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_toggle_all_doorlocks",
-        "label": "Lock/Unlock Doors (Toggle)",
-        "category": "Seat \u0026 Access",
-        "description": "Toggle Lock/Unlock Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_lock_all_doors",
-        "label": "Lock All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Lock All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_unlock_all_doors",
-        "label": "Unlock All Doors",
-        "category": "Seat \u0026 Access",
-        "description": "Unlock All Doors",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_toggle_all_portlocks",
-        "label": "Port Lock Toggle All",
-        "category": "VehicleActions",
-        "description": "Toggle Open/Close Ports",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_lock_all_ports",
-        "label": "Port Lock All",
-        "category": "Vehicle General",
-        "defaultActivationMode": "press",
-        "defaultMultiTap": 1
-      },
-      {
-        "name": "v_unlock_all_ports",
-        "label": "Port Unlock All",
-        "category": "Vehicle General",
         "defaultActivationMode": "press",
         "defaultMultiTap": 1
       },
