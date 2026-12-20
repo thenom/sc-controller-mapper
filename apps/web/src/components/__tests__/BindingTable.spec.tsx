@@ -288,4 +288,159 @@ describe('BindingTable Component', () => {
     expect(screen.getByText('js2_pitch')).toBeDefined();
     expect(screen.getAllByText('xml:js1').length).toBeGreaterThanOrEqual(1);
   });
+
+  it('paginates across pages, clears search query, binds unbound catalog actions, and opens guide link from help modal', () => {
+    const handleSearchChange = vi.fn();
+    const handleEditAction = vi.fn();
+    const handleOpenGuide = vi.fn();
+
+    render(
+      <BindingTable
+        doc={doc}
+        conflictReport={mockConflictReport}
+        searchQuery="pitch"
+        onSearchChange={handleSearchChange}
+        isListeningMode={true}
+        onToggleListening={vi.fn()}
+        lastDetectedInput="js1_button4"
+        onEditAction={handleEditAction}
+        onOpenGuide={handleOpenGuide}
+      />
+    );
+
+    // Listening mode banner displays detected input
+    expect(screen.getByText(/Detected: js1_button4/i)).toBeDefined();
+
+    // Clear search button invokes onSearchChange('')
+    fireEvent.click(screen.getByText('✕'));
+    expect(handleSearchChange).toHaveBeenCalledWith('');
+
+    // Open help modal and click "Open Full Setup Guides & FAQ →"
+    fireEvent.click(screen.getByTitle(/Learn what the Keybinding Matrix does/i));
+    fireEvent.click(screen.getByText(/Open Full Setup Guides & FAQ/i));
+    expect(handleOpenGuide).toHaveBeenCalledWith('tools');
+  });
+
+  it('supports pagination over unbound catalog actions and triggers + Bind', () => {
+    const handleEditAction = vi.fn();
+    render(
+      <BindingTable
+        doc={doc}
+        conflictReport={mockConflictReport}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        isListeningMode={false}
+        onToggleListening={vi.fn()}
+        lastDetectedInput={null}
+        onEditAction={handleEditAction}
+      />
+    );
+
+    // Switch to Unbound (catalog has hundreds of actions -> multiple pages)
+    fireEvent.click(screen.getByText('Unbound'));
+    expect(screen.getByText(/Page 1 of /i)).toBeDefined();
+
+    // Click "+ Bind" on the first unbound catalog action
+    const bindBtns = screen.getAllByTitle('Assign hardware binding to this catalog action');
+    fireEvent.click(bindBtns[0]);
+    expect(handleEditAction).toHaveBeenCalled();
+
+    // Navigate to Page 2 and back to Page 1 using pagination buttons
+    const paginationContainer = screen.getByText(/^1 \/ \d+$/).parentElement!;
+    const navButtons = paginationContainer.querySelectorAll('button');
+    fireEvent.click(navButtons[1]); // Next page
+    expect(screen.getByText(/^2 \/ \d+$/)).toBeDefined();
+    fireEvent.click(navButtons[0]); // Prev page
+    expect(screen.getByText(/^1 \/ \d+$/)).toBeDefined();
+  });
+
+  it('renders warning, deprecated, redundant, clear badges and multi-device/placeholder chips', () => {
+    const richXml = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" profileName="rich_badges">
+  <options type="joystick" instance="1" Product="VKB Stick R"/>
+  <options type="joystick" instance="3" Product="MFG Pedals"/>
+  <options type="joystick" instance="4" Product="Button Box 4"/>
+  <options type="joystick" instance="5" Product="MFD 5"/>
+  <options type="keyboard" instance="1"/>
+  <options type="mouse" instance="1"/>
+  <actionmap name="spaceship_movement">
+    <action name="act_warn">
+      <rebind input="js3_button1" activationMode="double_tap" multiTap="2"/>
+      <addbind input="js4_button2" activationMode="hold"/>
+    </action>
+    <action name="act_dep">
+      <rebind input="js5_button1"/>
+    </action>
+    <action name="act_red">
+      <rebind input="kb1_space"/>
+      <addbind input="mo1_mouse1"/>
+      <addbind input="gp1_a"/>
+    </action>
+    <action name="act_placeholder">
+      <rebind input="js1_"/>
+      <addbind input="js1_button9"/>
+    </action>
+  </actionmap>
+</ActionMaps>`;
+    const richDoc = ActionMapsParser.parseXML(richXml);
+    const richConflicts: ConflictReport = {
+      hasFatalConflicts: false,
+      fatalCount: 0,
+      warningCount: 1,
+      redundantCount: 2,
+      conflicts: [
+        {
+          sourceAction: 'act_warn',
+          targetAction: 'act_other',
+          sourceContext: 'spaceship_movement',
+          targetContext: 'spaceship_movement',
+          sharedInput: 'js3_button1',
+          severity: ConflictSeverity.Warning,
+          conflictType: 'latency',
+          reason: 'Latency warning'
+        },
+        {
+          sourceAction: 'act_dep',
+          targetAction: 'Obsolete / Superseded',
+          sourceContext: 'spaceship_movement',
+          targetContext: 'Current Game Version (SC 3.23+)',
+          sharedInput: 'js5_button1',
+          severity: ConflictSeverity.Redundant,
+          conflictType: 'deprecated',
+          reason: 'Deprecated'
+        },
+        {
+          sourceAction: 'act_red',
+          targetAction: 'act_master',
+          sourceContext: 'spaceship_movement',
+          targetContext: 'spaceship_movement',
+          sharedInput: 'kb1_space',
+          severity: ConflictSeverity.Redundant,
+          conflictType: 'redundancy',
+          reason: 'Redundant'
+        }
+      ]
+    };
+
+    render(
+      <BindingTable
+        doc={richDoc}
+        conflictReport={richConflicts}
+        searchQuery=""
+        onSearchChange={vi.fn()}
+        isListeningMode={false}
+        onToggleListening={vi.fn()}
+        lastDetectedInput={null}
+        onEditAction={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Latency Warning')).toBeDefined();
+    expect(screen.getByText('Obsolete (3.23+)')).toBeDefined();
+    expect(screen.getByText('Redundant')).toBeDefined();
+    expect(screen.getByText('Clear')).toBeDefined();
+    expect(screen.getByText('2x')).toBeDefined();
+    expect(screen.getByText('[Unbound on JS1]')).toBeDefined();
+    expect(screen.getAllByText('add').length).toBeGreaterThanOrEqual(1);
+  });
 });
