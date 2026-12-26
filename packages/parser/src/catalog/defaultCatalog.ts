@@ -1,10 +1,10 @@
 import type { MasterActionCatalog, GameMetadata } from "@sc-mapping/shared-types";
 
 export const GAME_METADATA: GameMetadata = {
-  "gameVersion": "5.0.205.33738",
+  "gameVersion": "5.0.205.51942",
   "gameBranch": "sc-alpha-5.0.0",
-  "gameBuildDate": "Fri Dec 18 2026",
-  "extractedAt": "2026-12-19T10:57:40Z"
+  "gameBuildDate": "Tue Dec 22 2026",
+  "extractedAt": "2026-12-26T14:46:30Z"
 };
 
 export const MASTER_ACTION_CATALOG: MasterActionCatalog = {
