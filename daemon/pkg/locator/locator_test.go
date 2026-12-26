@@ -277,3 +277,64 @@ func TestValidateAndNormalizeGameBranch(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveGamePathWithRoot_DotEnv(t *testing.T) {
+	projectDir := t.TempDir()
+	envGameDir := filepath.Join(projectDir, "FromEnv")
+	localGameDir := filepath.Join(projectDir, "FromEnvLocal")
+	rsiWrapperDir := filepath.Join(projectDir, "RSIWrapper")
+	rsiSubDir := filepath.Join(rsiWrapperDir, "StarCitizen")
+	cliGameDir := filepath.Join(projectDir, "FromCLI")
+
+	for _, dir := range []string{envGameDir, localGameDir, rsiSubDir, cliGameDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatalf("failed creating dir %s: %v", dir, err)
+		}
+	}
+
+	t.Setenv("STARCITIZEN_PATH", "")
+	t.Setenv("APPDATA", filepath.Join(projectDir, "empty_appdata"))
+
+	// 1. Falls back to .env when .env.local does not exist (supports export & single quotes)
+	envContent := "# Comment line\nexport STARCITIZEN_PATH='" + envGameDir + "'\n"
+	if err := os.WriteFile(filepath.Join(projectDir, ".env"), []byte(envContent), 0644); err != nil {
+		t.Fatalf("failed writing .env: %v", err)
+	}
+	got, err := ResolveGamePathWithRoot("", projectDir)
+	if err != nil || got != envGameDir {
+		t.Fatalf("expected .env path %s, got %s (err: %v)", envGameDir, got, err)
+	}
+
+	// 2. .env.local takes precedence over .env (supports double quotes with spaces)
+	envLocalContent := "# Local override\nSTARCITIZEN_PATH=\"" + localGameDir + "\"\n"
+	if err := os.WriteFile(filepath.Join(projectDir, ".env.local"), []byte(envLocalContent), 0644); err != nil {
+		t.Fatalf("failed writing .env.local: %v", err)
+	}
+	got, err = ResolveGamePathWithRoot("", projectDir)
+	if err != nil || got != localGameDir {
+		t.Fatalf("expected .env.local path %s, got %s (err: %v)", localGameDir, got, err)
+	}
+
+	// 3. Process environment variable STARCITIZEN_PATH overrides .env.local
+	t.Setenv("STARCITIZEN_PATH", rsiWrapperDir)
+	got, err = ResolveGamePathWithRoot("", projectDir)
+	if err != nil || got != rsiSubDir {
+		t.Fatalf("expected env var path to resolve StarCitizen subdir %s, got %s (err: %v)", rsiSubDir, got, err)
+	}
+
+	// 4. Explicit CLI path overrides both env var and .env.local
+	got, err = ResolveGamePathWithRoot(cliGameDir, projectDir)
+	if err != nil || got != cliGameDir {
+		t.Fatalf("expected CLI path %s, got %s (err: %v)", cliGameDir, got, err)
+	}
+
+	// 5. .env.local pointing to RSI parent folder resolves nested StarCitizen directory
+	t.Setenv("STARCITIZEN_PATH", "")
+	if err := os.WriteFile(filepath.Join(projectDir, ".env.local"), []byte("STARCITIZEN_PATH="+rsiWrapperDir+"\n"), 0644); err != nil {
+		t.Fatalf("failed updating .env.local: %v", err)
+	}
+	got, err = ResolveGamePathWithRoot("", projectDir)
+	if err != nil || got != rsiSubDir {
+		t.Fatalf("expected .env.local RSI wrapper to resolve %s, got %s (err: %v)", rsiSubDir, got, err)
+	}
+}
