@@ -23,6 +23,7 @@ The repository is organized as an npm workspace monorepo:
 ```
 sc-mapping/
 ├── AGENTS.md                     # Agent context & architectural guidelines (this file)
+├── .env.example                  # Sanitized local config template (copy to git-ignored .env.local)
 ├── README.md                     # High-level overview & quickstart
 ├── CONTRIBUTING.md               # Open source contributor setup & PR guidelines
 ├── TODO.md                       # Project backlog & deferred enhancements
@@ -42,17 +43,17 @@ sc-mapping/
 │   ├── shared-types/             # TypeScript AST interfaces, conflict models, hardware types
 │   │   └── src/                  # actionmaps.ts, conflicts.ts, hardware.ts, localization.ts
 │   ├── parser/                   # Non-destructive XML DOM Parser & Serializer (@xmldom/xmldom)
-│   │   └── src/                  # ActionMapsParser.ts, ActionMapsExporter.ts, LocalizationMerger.ts
+│   │   └── src/                  # ActionMapsParser.ts, ActionMapsExporter.ts, CatalogManager.ts, LocalizationMerger.ts
 │   └── resolver/                 # Intelligent Conflict Detection Engine
-│       └── src/                  # ConflictResolver.ts, ExclusionMatrix.ts, TemporalEvaluator.ts
+│       └── src/                  # ConflictResolver.ts, ExclusionMatrix.ts, TemporalEvaluator.ts, RedundancyEvaluator.ts
 ├── apps/
 │   └── web/                      # React 18 / Vite Web Application
+│       ├── public/               # images/hardware/* (transparent real-hardware PNG cutouts + ATTRIBUTION.md), data/, game-data.json, guides.html, privacy.html, sitemap.xml
 │       └── src/
 │           ├── components/       # DeviceRack.tsx, JoystickVisualMapModal.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
 │           ├── data/             # joystickLayouts.ts (extensible hardware visual chart registry), referralCodes.ts
 │           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
 │           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), visualChartBindings.ts, gamepadHatDecoder.ts
-│           ├── public/           # images/hardware/* (transparent real-hardware PNG cutouts + ATTRIBUTION.md), guides.html, privacy.html, sitemap.xml
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
 │   ├── app-workflow.spec.ts      # Core user journey tests (presets, matrix, modals, XML export)
@@ -135,13 +136,14 @@ Conflicts are rated across a 4-tier severity spectrum:
   - When resolving input conflicts in `TemporalEvaluator` and `ExclusionMatrix`, code **MUST** query `CatalogManager.getDefaultActivationMode(actionName)` and `CatalogManager.getMasterFlightMode(actionName)` before falling back to textual cues (`(Hold)`, `long press`) or naming suffixes (`_hold`, `_tap`). Missing attributes must NOT simply default to `'press'` without consulting the catalog.
 - **Synchronized Catalog Regeneration Pipeline**:
   - `sc-daemon` extracts `defaultProfile.xml` and `global.ini` from Star Citizen's `Data.p4k` (or falls back to `apps/web/public/game-data.json` during offline dev / CI).
-  - **Mandatory `--game-branch` (`-gb`) Enforcement**: Because CIG's internal `build_manifest.id` keeps a generic base stream name (e.g. `sc-alpha-4.x.0`) across point releases, `sc-daemon` enforces passing `-gb "sc-alpha-4.x.x"` whenever `--update-project` (`-u`) is used so the web UI displays the accurate Target Game version.
-  - Running `./daemon/bin/sc-daemon --update-project -gb "sc-alpha-4.x.x"` automatically updates:
+  - **Local Game Path Resolution (`.env.local`)**: `sc-daemon` resolves the local install path in priority order: `-p`/`--game-path` CLI flag → `STARCITIZEN_PATH` shell env var → `STARCITIZEN_PATH` in git-ignored `.env.local` (or `.env`) → RSI Launcher logs → standard Windows directories. Before scanning the host filesystem during a game update, agents should check `.env.local` (copied from `.env.example`, never committed) for `STARCITIZEN_PATH` to locate `build_manifest.id` and `Data.p4k` directly.
+  - **Mandatory `--game-branch` (`-gb`) Enforcement**: Because CIG's internal `build_manifest.id` keeps a generic base stream name (e.g. `sc-alpha-5.x.0`) across point releases, `sc-daemon` enforces passing `-gb "sc-alpha-X.Y.Z"` (e.g. `-gb "sc-alpha-5.0.0"`) whenever `--update-project` (`-u`) is used so the web UI displays the accurate Target Game version.
+  - Running `./daemon/bin/sc-daemon --update-project -gb "sc-alpha-X.Y.Z"` automatically updates:
     1. `packages/parser/src/catalog/sc_action_catalog.json` (canonical parser catalog)
     2. `apps/web/public/data/sc_action_catalog.json` (web app client catalog)
     3. `packages/parser/src/catalog/defaultCatalog.ts` (TypeScript AST constant & typed `GAME_METADATA`)
     4. `apps/web/public/game-data.json` (web app live extraction cache)
-  - Whenever game files are updated or patch data changes, agents and contributors must run `sc-daemon --update-project -gb "sc-alpha-4.x.x"` to ensure resolver heuristics and action catalogs reflect the latest patch data.
+  - Whenever game files are updated or patch data changes, agents and contributors must run `sc-daemon --update-project -gb "sc-alpha-X.Y.Z"` to ensure resolver heuristics and action catalogs reflect the latest patch data.
 
 ### G. Documentation Synchronization & Maintenance Invariant
 - **Continuous Documentation Integrity**: Whenever changes are made to codebase architecture, cloud infrastructure, deployment configurations, security hooks, monetization models, or workflows, agents and contributors **MUST proactively update all relevant documentation**:
@@ -229,10 +231,11 @@ npm run build
 # Build and run self-hosted container locally
 docker-compose up -d --build
 
-# Build the Go extraction daemon
+# Build and test the Go extraction daemon
 npm run daemon:build
-# Run daemon patch extraction & monorepo catalog update (-gb is required with -u)
-npm run daemon:extract -- -gb "sc-alpha-4.x.x"
+cd daemon && go test ./... && cd ..
+# Run daemon patch extraction & monorepo catalog update (-gb is required with -u; reads STARCITIZEN_PATH from .env.local if set)
+npm run daemon:extract -- -gb "sc-alpha-5.x.x"
 # Run daemon HTTP server for live web UI sync
 npm run daemon:serve
 # Run daemon CLI help

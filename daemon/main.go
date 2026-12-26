@@ -74,9 +74,10 @@ func run(rawArgs []string) error {
 		fs.PrintDefaults()
 		fmt.Println("\nExamples:")
 		fmt.Println("  # Extract and update project action catalog & web data files for a PR (--gb is required with -u):")
-		fmt.Println("  ./daemon/bin/sc-daemon --update-project -gb \"sc-alpha-4.10.3\"")
-		fmt.Println("  ./daemon/bin/sc-daemon -p \"C:\\Program Files\\Roberts Space Industries\\StarCitizen\" -gb \"sc-alpha-4.10.3\" -u")
-		fmt.Println("  ./daemon/bin/sc-daemon extract --p4k=\"/path/to/Data.p4k\" -gb \"sc-alpha-4.10.3\" --update-project")
+		fmt.Println("  # (Set STARCITIZEN_PATH in git-ignored .env.local to omit -p on future runs)")
+		fmt.Println("  ./daemon/bin/sc-daemon --update-project -gb \"sc-alpha-5.0.0\"")
+		fmt.Println("  ./daemon/bin/sc-daemon -p \"C:\\Program Files\\Roberts Space Industries\\StarCitizen\" -gb \"sc-alpha-5.0.0\" -u")
+		fmt.Println("  ./daemon/bin/sc-daemon extract --p4k=\"/path/to/Data.p4k\" -gb \"sc-alpha-5.0.0\" --update-project")
 		fmt.Println("\n  # Run local HTTP daemon for live web app sync:")
 		fmt.Println("  ./daemon/bin/sc-daemon --daemon --port=8765")
 		fmt.Println("  ./daemon/bin/sc-daemon serve --port=8765")
@@ -142,7 +143,7 @@ func run(rawArgs []string) error {
 	fmt.Println("==========================================================")
 
 	// 1. Resolve Star Citizen Root Path
-	gameRoot, err := locator.ResolveGamePath(gamePathFlag)
+	gameRoot, err := locator.ResolveGamePathWithRoot(gamePathFlag, projectRootFlag)
 	if err != nil {
 		log.Printf("[daemon] Game path resolution: %v\n", err)
 	} else {
