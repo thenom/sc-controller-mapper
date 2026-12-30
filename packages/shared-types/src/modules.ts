@@ -7,8 +7,13 @@ import type { ActionMapGroup, JoystickDeviceOption } from './actionmaps.js';
  */
 export type HardwareFamilyId =
   | 'vkb-gladiator-nxt-evo-scg'
+  | 'virpil-constellation-alpha'
   | 'tm-warthog-stick'
   | 'tm-warthog-throttle'
+  | 'tm-t16000m'
+  | 'tm-twcs-throttle'
+  | 'logitech-x56-stick'
+  | 'logitech-x56-throttle'
   | 'saitek-rudder-pedals'
   | 'generic-joystick';
 

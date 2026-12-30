@@ -316,8 +316,8 @@ describe('DeviceRack Component', () => {
       {
         type: 'joystick' as const,
         instance: 2,
-        productName: 'T.16000M',
-        displayName: 'T.16000M',
+        productName: 'Custom USB Button Box',
+        displayName: 'Custom USB Button Box',
         inversions: {}
       }
     ];

@@ -44,8 +44,13 @@ interface ExtractModuleModalProps {
 
 const HARDWARE_FAMILY_OPTIONS: Array<{ id: HardwareFamilyId; label: string }> = [
   { id: 'vkb-gladiator-nxt-evo-scg', label: 'VKB Gladiator NXT EVO (SCG Right / Left / Omni OTA)' },
+  { id: 'virpil-constellation-alpha', label: 'VIRPIL Constellation ALPHA (Right / Left / Prime)' },
   { id: 'tm-warthog-stick', label: 'Thrustmaster HOTAS Warthog Stick' },
   { id: 'tm-warthog-throttle', label: 'Thrustmaster HOTAS Warthog Throttle' },
+  { id: 'tm-t16000m', label: 'Thrustmaster T.16000M FCS Stick (Ambidextrous)' },
+  { id: 'tm-twcs-throttle', label: 'Thrustmaster TWCS Throttle' },
+  { id: 'logitech-x56-stick', label: 'Logitech / Saitek X56 Rhino Stick' },
+  { id: 'logitech-x56-throttle', label: 'Logitech / Saitek X56 Rhino Dual Throttle' },
   { id: 'saitek-rudder-pedals', label: 'Saitek / Logitech Pro Flight Rudder Pedals' },
   { id: 'generic-joystick', label: 'Other / Generic DirectInput Controller' }
 ];

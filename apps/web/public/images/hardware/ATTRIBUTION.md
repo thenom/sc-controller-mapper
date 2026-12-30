@@ -1,6 +1,6 @@
 # Hardware Photography Attribution
 
-The transparent hardware device cutouts in this directory (`vkb-gladiator-evo-r.png`, `vkb-gladiator-evo-l.png`, `vkb-gladiator-evo-omni.png`, `warthog-stick.png`, `warthog-throttle.png`, and `saitek-rudder-pedals.png`) are derived from hardware reference templates in the MIT-licensed [EDRefCard / edrefcard2](https://github.com/brammmers/edrefcard2) project.
+The transparent hardware device cutouts in this directory (`vkb-gladiator-evo-r.png`, `vkb-gladiator-evo-l.png`, `vkb-gladiator-evo-omni.png`, `virpil-alpha-right.png`, `virpil-alpha-left.png`, `warthog-stick.png`, `warthog-throttle.png`, `t16000m-fcs.png`, `twcs-throttle.png`, `x56-stick.png`, `x56-throttle.png`, and `saitek-rudder-pedals.png`) are derived from hardware reference templates in the MIT-licensed [EDRefCard / edrefcard2](https://github.com/brammmers/edrefcard2) project.
 
 ```text
 MIT License

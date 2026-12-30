@@ -17,9 +17,9 @@ import {
 } from '../joystickLayouts';
 import { evaluateModuleCompleteness } from '../../utils/moduleCatalogProvider';
 
-describe('Day-1 Verified Starter Controller Modules', () => {
-  it('every starter module passes the strict Completeness Gate (>=80%, 100% catalog & hardware valid, 0 Fatal)', () => {
-    expect(STARTER_CONTROLLER_MODULES.length).toBeGreaterThanOrEqual(7);
+describe('Verified Starter Controller Modules', () => {
+  it('every starter module passes the strict Completeness Gate (>=80%, 100% catalog & hardware valid, 0 Fatal, 0 Obsolete)', () => {
+    expect(STARTER_CONTROLLER_MODULES.length).toBeGreaterThanOrEqual(17);
 
     for (const mod of STARTER_CONTROLLER_MODULES) {
       const validation = evaluateModuleCompleteness(mod);
@@ -96,8 +96,8 @@ describe('Day-1 Verified Starter Controller Modules', () => {
       const conflictReport = ConflictResolver.auditDocument(combined, { deviceFilter: 'js' });
       expect(conflictReport.fatalCount, `Fatal conflict in recipe ${recipe.id}`).toBe(0);
       expect(conflictReport.redundantCount, `Obsolete/redundant binding in recipe ${recipe.id}`).toBe(0);
-      if (recipe.id === 'recipe-vkb-hosas-omni') {
-        expect(conflictReport.warningCount, `Unexpected warning in Dual VKB recipe`).toBe(0);
+      if (recipe.slots.length === 2) {
+        expect(conflictReport.warningCount, `Unexpected warning in 2-device recipe ${recipe.id}`).toBe(0);
       }
 
       const readiness = evaluateRigReadiness(combined);
