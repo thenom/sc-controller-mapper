@@ -20,38 +20,56 @@ var candidateDefaults = []string{
 	`E:\Games\Roberts Space Industries\StarCitizen`,
 }
 
-// ResolveGamePath resolves the Star Citizen root directory using CLI arg, env var, launcher logs, or standard paths
+// normalizeGameRootCandidate validates that rawPath exists and resolves a StarCitizen subfolder if present.
+func normalizeGameRootCandidate(rawPath string) (string, bool) {
+	trimmed := strings.TrimSpace(rawPath)
+	if trimmed == "" {
+		return "", false
+	}
+	cleaned := filepath.Clean(trimmed)
+	fi, err := os.Stat(cleaned)
+	if err != nil {
+		return "", false
+	}
+	if fi.IsDir() && !strings.HasSuffix(strings.ToLower(cleaned), "starcitizen") {
+		subPath := filepath.Join(cleaned, "StarCitizen")
+		if subFi, subErr := os.Stat(subPath); subErr == nil && subFi.IsDir() {
+			return subPath, true
+		}
+	}
+	return cleaned, true
+}
+
+// ResolveGamePath resolves the Star Citizen root directory using CLI arg, env var, local .env.local/.env, launcher logs, or standard paths
 func ResolveGamePath(cliPath string) (string, error) {
+	return ResolveGamePathWithRoot(cliPath, ".")
+}
+
+// ResolveGamePathWithRoot resolves the Star Citizen root directory, checking .env.local / .env under projectRoot as fallback.
+func ResolveGamePathWithRoot(cliPath string, projectRoot string) (string, error) {
 	// 1. Explicit CLI Path supplied by user
 	if cliPath != "" {
-		cleaned := filepath.Clean(cliPath)
-		if fi, err := os.Stat(cleaned); err == nil {
-			if fi.IsDir() && !strings.HasSuffix(strings.ToLower(cleaned), "starcitizen") {
-				subPath := filepath.Join(cleaned, "StarCitizen")
-				if subFi, subErr := os.Stat(subPath); subErr == nil && subFi.IsDir() {
-					return subPath, nil
-				}
-			}
-			return cleaned, nil
+		if resolved, ok := normalizeGameRootCandidate(cliPath); ok {
+			return resolved, nil
 		}
-		return "", fmt.Errorf("specified game path does not exist: %s", cleaned)
+		return "", fmt.Errorf("specified game path does not exist: %s", filepath.Clean(cliPath))
 	}
 
 	// 2. Check Environment Variable
 	if envPath := os.Getenv("STARCITIZEN_PATH"); envPath != "" {
-		cleaned := filepath.Clean(envPath)
-		if fi, err := os.Stat(cleaned); err == nil {
-			if fi.IsDir() && !strings.HasSuffix(strings.ToLower(cleaned), "starcitizen") {
-				subPath := filepath.Join(cleaned, "StarCitizen")
-				if subFi, subErr := os.Stat(subPath); subErr == nil && subFi.IsDir() {
-					return subPath, nil
-				}
-			}
-			return cleaned, nil
+		if resolved, ok := normalizeGameRootCandidate(envPath); ok {
+			return resolved, nil
 		}
 	}
 
-	// 3. Inspect RSI Launcher Logs
+	// 3. Check git-ignored local dotenv files (.env.local, then .env) for STARCITIZEN_PATH
+	if dotEnvPath, err := discoverFromDotEnv(projectRoot); err == nil && dotEnvPath != "" {
+		if resolved, ok := normalizeGameRootCandidate(dotEnvPath); ok {
+			return resolved, nil
+		}
+	}
+
+	// 4. Inspect RSI Launcher Logs
 	logPath, err := discoverFromLauncherLogs()
 	if err == nil && logPath != "" {
 		if _, err := os.Stat(logPath); err == nil {
@@ -59,14 +77,67 @@ func ResolveGamePath(cliPath string) (string, error) {
 		}
 	}
 
-	// 4. Default standard locations
+	// 5. Default standard locations
 	for _, candidate := range candidateDefaults {
 		if _, err := os.Stat(candidate); err == nil {
 			return candidate, nil
 		}
 	}
 
-	return "", fmt.Errorf("unable to locate Star Citizen directory. Please specify with --game-path or -p")
+	return "", fmt.Errorf("unable to locate Star Citizen directory. Please specify with --game-path (-p) or set STARCITIZEN_PATH in .env.local")
+}
+
+// discoverFromDotEnv reads STARCITIZEN_PATH from .env.local (preferred) or .env in projectRoot.
+func discoverFromDotEnv(projectRoot string) (string, error) {
+	root := strings.TrimSpace(projectRoot)
+	if root == "" {
+		root = "."
+	}
+	candidates := []string{
+		filepath.Join(root, ".env.local"),
+		filepath.Join(root, ".env"),
+	}
+
+	for _, envFile := range candidates {
+		f, err := os.Open(envFile)
+		if err != nil {
+			continue
+		}
+		var found string
+		scanner := bufio.NewScanner(f)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if strings.HasPrefix(line, "export ") {
+				line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
+			}
+			key, val, ok := strings.Cut(line, "=")
+			if !ok {
+				continue
+			}
+			if strings.TrimSpace(key) != "STARCITIZEN_PATH" {
+				continue
+			}
+			val = strings.TrimSpace(val)
+			if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+				val = val[1 : len(val)-1]
+			}
+			val = strings.TrimSpace(val)
+			if val != "" {
+				found = val
+				break
+			}
+		}
+		_ = f.Close()
+
+		if found != "" {
+			return found, nil
+		}
+	}
+
+	return "", fmt.Errorf("STARCITIZEN_PATH not found in .env.local or .env")
 }
 
 func discoverFromLauncherLogs() (string, error) {
