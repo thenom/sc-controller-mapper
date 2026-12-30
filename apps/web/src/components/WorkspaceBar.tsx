@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ActionMapsDocument, ConflictReport } from '@sc-mapping/shared-types';
 import {
+  AlertCircle,
   Check,
   Combine,
   Edit3,
@@ -9,6 +10,7 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+import { validateProfileName } from '../utils/profileNameValidation';
 
 interface WorkspaceBarProps {
   doc: ActionMapsDocument | null;
@@ -40,6 +42,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   const profileName = doc?.profileName ?? '';
+  const nameValidation = validateProfileName(profileName);
   const actionMapCount = Object.keys(doc?.actionMaps || {}).length;
   const conflictCount = conflictReport?.conflicts.length || 0;
   const isBlank = joystickCount === 0 && totalActionsCount === 0;
@@ -66,8 +69,17 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
               value={profileName}
               onChange={(e) => onRenameWorkspace(e.target.value)}
               placeholder="Untitled_Workspace"
-              title="Rename active workspace (sets profileName and exported XML filename)"
-              className="w-full pl-8 pr-3 py-1 rounded bg-[#090d15] border border-[#2d415f] hover:border-[#00f0ff]/50 focus:border-[#00f0ff] focus:outline-none text-white font-mono font-semibold text-xs transition-colors"
+              aria-invalid={!nameValidation.valid}
+              title={
+                nameValidation.valid
+                  ? `Exports as ${nameValidation.exportFileName}`
+                  : nameValidation.error || 'Invalid profile name'
+              }
+              className={`w-full pl-8 pr-3 py-1 rounded bg-[#090d15] border focus:outline-none text-white font-mono font-semibold text-xs transition-colors ${
+                nameValidation.valid
+                  ? 'border-[#2d415f] hover:border-[#00f0ff]/50 focus:border-[#00f0ff]'
+                  : 'border-[#ff3344] focus:border-[#ff3344] shadow-[0_0_10px_rgba(255,51,68,0.25)]'
+              }`}
             />
           </label>
 
@@ -157,6 +169,20 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Strict Validation Banner when Workspace Name is blank or invalid */}
+      {!nameValidation.valid && (
+        <div
+          data-testid="workspace-name-error"
+          role="alert"
+          className="px-3 py-1.5 rounded bg-[rgba(255,51,68,0.12)] border border-[#ff3344]/50 text-[#ff6b81] text-[11px] flex items-center gap-2"
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 text-[#ff3344]" />
+          <span>
+            <strong>Export XML disabled:</strong> {nameValidation.error}
+          </span>
+        </div>
+      )}
 
       {/* Bottom Strip: Shared Scope Hint + Live Telemetry */}
       <div className="pt-2.5 border-t border-[#2d415f]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">

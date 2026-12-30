@@ -222,13 +222,25 @@ describe('App Main Component', () => {
   it('manages the Active Workspace: renames, clears with confirmation, and reloads demo sample', () => {
     render(<App />);
 
-    // Rename workspace inline (including clearing all characters without auto-repopulating)
+    // Rename workspace inline (clearing to empty or invalid characters blocks Export XML with red validation error)
     const nameInput = screen.getByTestId('workspace-name-input') as HTMLInputElement;
+    const exportBtn = screen.getByRole('button', { name: /Export XML/i }) as HTMLButtonElement;
     expect(nameInput.value).toBe('dual_vkb_evo_scm');
+    expect(exportBtn.disabled).toBe(false);
+
     fireEvent.change(nameInput, { target: { value: '' } });
     expect(nameInput.value).toBe('');
+    expect(exportBtn.disabled).toBe(true);
+    expect(screen.getByTestId('workspace-name-error').textContent).toMatch(/Profile name is required/i);
+
+    fireEvent.change(nameInput, { target: { value: 'Bad Name / ?' } });
+    expect(exportBtn.disabled).toBe(true);
+    expect(screen.getByTestId('workspace-name-error').textContent).toMatch(/letters, numbers, underscores/i);
+
     fireEvent.change(nameInput, { target: { value: 'My_Squadron_Rig' } });
     expect(nameInput.value).toBe('My_Squadron_Rig');
+    expect(exportBtn.disabled).toBe(false);
+    expect(screen.queryByTestId('workspace-name-error')).toBeNull();
 
     // Clear workspace (two-step confirmation)
     fireEvent.click(screen.getByTestId('clear-workspace-btn'));

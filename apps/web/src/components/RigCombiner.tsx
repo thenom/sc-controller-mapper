@@ -50,6 +50,7 @@ import {
   parseModuleFromJson,
   serializeModuleToJson
 } from '../utils/moduleCatalogProvider';
+import { validateProfileName } from '../utils/profileNameValidation';
 
 export interface CombinerSlotDraft {
   uid: string;
@@ -230,6 +231,7 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
   }, [combinedDoc]);
 
   const hasDraftSlot = resolvedSlots.some(s => s.module.status === 'draft');
+  const profileNameValidation = useMemo(() => validateProfileName(profileName), [profileName]);
 
   const renumberSlots = (list: CombinerSlotDraft[]): CombinerSlotDraft[] =>
     list.map((item, idx) => ({ ...item, slotInstance: idx + 1 }));
@@ -341,31 +343,31 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
   };
 
   const handleLoadIntoWorkspace = () => {
-    if (!combinedDoc) return;
+    if (!combinedDoc || !profileNameValidation.valid) return;
     onLoadCombinedDocument(combinedDoc, `Combined: ${profileName}`);
     setStatusMessage(`Loaded "${profileName}" into the main Workspace.`);
   };
 
   const handleExportXml = () => {
-    if (!combinedDoc) return;
+    if (!combinedDoc || !profileNameValidation.valid || !profileNameValidation.exportFileName) return;
     const xml = ActionMapsExporter.exportToXML(combinedDoc);
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `layout_${profileName.replace(/[^a-zA-Z0-9_-]+/g, '_')}_exported.xml`;
+    a.download = profileNameValidation.exportFileName;
     a.click();
     URL.revokeObjectURL(url);
-    setStatusMessage(`Exported combined Star Citizen XML (${resolvedSlots.length} devices).`);
+    setStatusMessage(`Exported ${profileNameValidation.exportFileName} (${resolvedSlots.length} devices).`);
   };
 
   const handleSaveCurrentRig = () => {
-    if (resolvedSlots.length === 0) return;
+    if (resolvedSlots.length === 0 || !profileNameValidation.valid) return;
     const now = new Date().toISOString();
     const rig: SavedRigPreset = {
       id: `rig-${Date.now()}`,
-      name: profileName.trim() || 'Custom Combined Rig',
-      profileName: profileName.trim() || 'CustomCombinedRig',
+      name: profileName,
+      profileName,
       slots: resolvedSlots.map(s => ({
         slotInstance: s.slotInstance,
         moduleId: s.module.id,
@@ -866,8 +868,23 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                 value={profileName}
                 onChange={e => setProfileName(e.target.value)}
                 data-testid="combiner-profile-name-input"
-                className="mt-1 w-full px-3 py-1.5 rounded bg-[#090d15] border border-[#2d415f] text-white font-mono text-xs focus:outline-none focus:border-[#00f0ff]"
+                aria-invalid={!profileNameValidation.valid}
+                placeholder="Combined_Rig"
+                className={`mt-1 w-full px-3 py-1.5 rounded bg-[#090d15] border text-white font-mono text-xs focus:outline-none ${
+                  profileNameValidation.valid
+                    ? 'border-[#2d415f] focus:border-[#00f0ff]'
+                    : 'border-[#ff3344] focus:border-[#ff3344]'
+                }`}
               />
+              {!profileNameValidation.valid && (
+                <p
+                  data-testid="combiner-profile-name-error"
+                  role="alert"
+                  className="mt-1 text-[11px] text-[#ff6b81]"
+                >
+                  {profileNameValidation.error}
+                </p>
+              )}
             </label>
 
             {/* Conflict Summary */}
@@ -925,10 +942,10 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
             <div className="space-y-2">
               <button
                 type="button"
-                disabled={!combinedDoc}
+                disabled={!combinedDoc || !profileNameValidation.valid}
                 onClick={handleLoadIntoWorkspace}
                 data-testid="load-combined-rig-btn"
-                className="w-full py-2 px-3 rounded bg-[#00f0ff] hover:bg-[#38f5ff] disabled:opacity-40 text-black font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all"
+                className="w-full py-2 px-3 rounded bg-[#00f0ff] hover:bg-[#38f5ff] disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-all"
               >
                 <Layers className="w-4 h-4" />
                 <span>Load Combined Rig into Workspace</span>
@@ -937,20 +954,25 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  disabled={!combinedDoc}
+                  disabled={!combinedDoc || !profileNameValidation.valid}
                   onClick={handleExportXml}
                   data-testid="export-combined-xml-btn"
-                  className="py-1.5 px-2.5 rounded bg-[#0d131f] hover:bg-[#162033] disabled:opacity-40 text-[#00ff88] border border-[#00ff88]/40 font-mono text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+                  title={
+                    profileNameValidation.valid
+                      ? `Export ${profileNameValidation.exportFileName}`
+                      : profileNameValidation.error || 'Enter a valid profile name'
+                  }
+                  className="py-1.5 px-2.5 rounded bg-[#0d131f] hover:bg-[#162033] disabled:opacity-40 disabled:cursor-not-allowed text-[#00ff88] border border-[#00ff88]/40 font-mono text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export XML</span>
                 </button>
                 <button
                   type="button"
-                  disabled={!combinedDoc}
+                  disabled={!combinedDoc || !profileNameValidation.valid}
                   onClick={handleSaveCurrentRig}
                   data-testid="save-combined-rig-btn"
-                  className="py-1.5 px-2.5 rounded bg-[#0d131f] hover:bg-[#162033] disabled:opacity-40 text-[#cbd5e1] hover:text-white border border-[#2d415f] font-mono text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
+                  className="py-1.5 px-2.5 rounded bg-[#0d131f] hover:bg-[#162033] disabled:opacity-40 disabled:cursor-not-allowed text-[#cbd5e1] hover:text-white border border-[#2d415f] font-mono text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Save Rig</span>

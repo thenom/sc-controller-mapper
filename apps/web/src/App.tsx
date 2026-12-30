@@ -34,6 +34,7 @@ import {
 import { ExtractModuleModal } from './components/ExtractModuleModal';
 import { WorkspaceBar } from './components/WorkspaceBar';
 import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
+import { validateProfileName } from './utils/profileNameValidation';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
@@ -603,24 +604,18 @@ export const App: React.FC = () => {
     reader.readAsText(file);
   };
 
-  // Export XML with device remapping applied
+  const workspaceNameValidation = useMemo(
+    () => validateProfileName(doc?.profileName),
+    [doc?.profileName]
+  );
+
+  // Export XML with device remapping applied (strictly requires a valid profile/filename)
   const handleExportXML = (): string | null => {
     if (!doc) return null;
-    const effectiveName = doc.profileName.trim() || 'Untitled_Workspace';
-    const exportDoc: ActionMapsDocument =
-      doc.profileName.trim()
-        ? doc
-        : {
-            ...doc,
-            profileName: effectiveName,
-            customisationUIHeader: doc.customisationUIHeader
-              ? { ...doc.customisationUIHeader, label: effectiveName }
-              : doc.customisationUIHeader
-          };
-    const xml = ActionMapsExporter.exportToXML(exportDoc, hardwareMapping);
-    const safeFileStem =
-      effectiveName.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_|_$/g, '') || 'Untitled_Workspace';
-    const fileName = `layout_${safeFileStem}_exported.xml`;
+    const validation = validateProfileName(doc.profileName);
+    if (!validation.valid || !validation.exportFileName) return null;
+    const xml = ActionMapsExporter.exportToXML(doc, hardwareMapping);
+    const fileName = validation.exportFileName;
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -851,7 +846,18 @@ export const App: React.FC = () => {
               <input type="file" accept=".xml,.json" onChange={handleFileUpload} className="hidden" />
             </label>
 
-            <button onClick={handleExportXML} className="btn-sci-fi" disabled={!doc} title="Export clean XML with device swaps applied">
+            <button
+              onClick={handleExportXML}
+              className="btn-sci-fi disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={!doc || !workspaceNameValidation.valid}
+              title={
+                !doc
+                  ? 'No active workspace to export'
+                  : !workspaceNameValidation.valid
+                    ? `Cannot export: ${workspaceNameValidation.error}`
+                    : `Export ${workspaceNameValidation.exportFileName} with device swaps applied`
+              }
+            >
               <Download className="w-4 h-4" />
               Export XML
             </button>

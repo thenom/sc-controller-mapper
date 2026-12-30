@@ -28,10 +28,21 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     const workspaceBar = page.getByTestId('workspace-bar');
     await expect(workspaceBar).toBeVisible();
 
-    // 1. Rename active workspace inline
+    // 1. Validate strict filename blocking on blank / invalid characters, then set valid name
     const nameInput = page.getByTestId('workspace-name-input');
+    const exportBtn = page.getByRole('button', { name: /Export XML/i });
+    await nameInput.fill('');
+    await expect(page.getByTestId('workspace-name-error')).toBeVisible();
+    await expect(exportBtn).toBeDisabled();
+
+    await nameInput.fill('Invalid Name / Test');
+    await expect(page.getByTestId('workspace-name-error')).toBeVisible();
+    await expect(exportBtn).toBeDisabled();
+
     await nameInput.fill('Pilot_Squadron_Profile');
     await expect(nameInput).toHaveValue('Pilot_Squadron_Profile');
+    await expect(page.getByTestId('workspace-name-error')).not.toBeVisible();
+    await expect(exportBtn).toBeEnabled();
 
     // 2. Reload page and verify workspace persisted in localStorage
     await page.reload();
