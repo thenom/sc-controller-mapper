@@ -222,9 +222,11 @@ describe('App Main Component', () => {
   it('manages the Active Workspace: renames, clears with confirmation, and reloads demo sample', () => {
     render(<App />);
 
-    // Rename workspace inline
+    // Rename workspace inline (including clearing all characters without auto-repopulating)
     const nameInput = screen.getByTestId('workspace-name-input') as HTMLInputElement;
     expect(nameInput.value).toBe('dual_vkb_evo_scm');
+    fireEvent.change(nameInput, { target: { value: '' } });
+    expect(nameInput.value).toBe('');
     fireEvent.change(nameInput, { target: { value: 'My_Squadron_Rig' } });
     expect(nameInput.value).toBe('My_Squadron_Rig');
 

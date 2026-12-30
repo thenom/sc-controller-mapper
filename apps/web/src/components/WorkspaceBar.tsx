@@ -39,7 +39,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
 }) => {
   const [confirmingClear, setConfirmingClear] = useState(false);
 
-  const profileName = doc?.profileName || 'Untitled_Workspace';
+  const profileName = doc?.profileName ?? '';
   const actionMapCount = Object.keys(doc?.actionMaps || {}).length;
   const conflictCount = conflictReport?.conflicts.length || 0;
   const isBlank = joystickCount === 0 && totalActionsCount === 0;
@@ -65,7 +65,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
               data-testid="workspace-name-input"
               value={profileName}
               onChange={(e) => onRenameWorkspace(e.target.value)}
-              placeholder="Workspace profile name..."
+              placeholder="Untitled_Workspace"
               title="Rename active workspace (sets profileName and exported XML filename)"
               className="w-full pl-8 pr-3 py-1 rounded bg-[#090d15] border border-[#2d415f] hover:border-[#00f0ff]/50 focus:border-[#00f0ff] focus:outline-none text-white font-mono font-semibold text-xs transition-colors"
             />

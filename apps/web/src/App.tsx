@@ -606,8 +606,21 @@ export const App: React.FC = () => {
   // Export XML with device remapping applied
   const handleExportXML = (): string | null => {
     if (!doc) return null;
-    const xml = ActionMapsExporter.exportToXML(doc, hardwareMapping);
-    const fileName = `layout_${doc.profileName}_exported.xml`;
+    const effectiveName = doc.profileName.trim() || 'Untitled_Workspace';
+    const exportDoc: ActionMapsDocument =
+      doc.profileName.trim()
+        ? doc
+        : {
+            ...doc,
+            profileName: effectiveName,
+            customisationUIHeader: doc.customisationUIHeader
+              ? { ...doc.customisationUIHeader, label: effectiveName }
+              : doc.customisationUIHeader
+          };
+    const xml = ActionMapsExporter.exportToXML(exportDoc, hardwareMapping);
+    const safeFileStem =
+      effectiveName.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_|_$/g, '') || 'Untitled_Workspace';
+    const fileName = `layout_${safeFileStem}_exported.xml`;
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
