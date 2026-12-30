@@ -51,7 +51,7 @@ import {
   serializeModuleToJson
 } from '../utils/moduleCatalogProvider';
 
-interface SlotDraftState {
+export interface CombinerSlotDraft {
   uid: string;
   slotInstance: number;
   moduleId: string;
@@ -59,33 +59,15 @@ interface SlotDraftState {
   activeAdaptationId?: string;
 }
 
-interface RigCombinerProps {
-  modules: ControllerModule[];
-  savedRigs: SavedRigPreset[];
-  onLoadCombinedDocument: (doc: ActionMapsDocument, profileLabel: string) => void;
-  onSaveLocalModule: (module: ControllerModule) => void;
-  onDeleteLocalModule: (id: string) => void;
-  onSaveRig: (rig: SavedRigPreset) => void;
-  onDeleteRig: (id: string) => void;
-  onPreviewModuleVisualMap: (slotDoc: ActionMapsDocument, module: ControllerModule) => void;
+export interface CombinerWorkbenchState {
+  profileName: string;
+  slots: CombinerSlotDraft[];
+  overlapResolutions: Record<string, OverlapResolutionChoice>;
 }
 
-function makeSlotUid(): string {
-  return `slot-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-export const RigCombiner: React.FC<RigCombinerProps> = ({
-  modules,
-  savedRigs,
-  onLoadCombinedDocument,
-  onSaveLocalModule,
-  onDeleteLocalModule,
-  onSaveRig,
-  onDeleteRig,
-  onPreviewModuleVisualMap
-}) => {
-  const [profileName, setProfileName] = useState('Hybrid_VKB_Warthog_Pedals');
-  const [slots, setSlots] = useState<SlotDraftState[]>(() => [
+export const DEFAULT_COMBINER_WORKBENCH: CombinerWorkbenchState = {
+  profileName: 'Hybrid_VKB_Warthog_Pedals',
+  slots: [
     {
       uid: 'init-1',
       slotInstance: 1,
@@ -104,10 +86,86 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
       moduleId: 'starter-saitek-pedals-yaw',
       targetVariantId: 'saitek-rudder-pedals'
     }
-  ]);
-  const [overlapResolutions, setOverlapResolutions] = useState<
-    Record<string, OverlapResolutionChoice>
-  >({});
+  ],
+  overlapResolutions: {}
+};
+
+interface RigCombinerProps {
+  modules: ControllerModule[];
+  savedRigs: SavedRigPreset[];
+  workbench?: CombinerWorkbenchState;
+  onWorkbenchChange?: (
+    updater:
+      | CombinerWorkbenchState
+      | ((prev: CombinerWorkbenchState) => CombinerWorkbenchState)
+  ) => void;
+  onLoadCombinedDocument: (doc: ActionMapsDocument, profileLabel: string) => void;
+  onSaveLocalModule: (module: ControllerModule) => void;
+  onDeleteLocalModule: (id: string) => void;
+  onSaveRig: (rig: SavedRigPreset) => void;
+  onDeleteRig: (id: string) => void;
+  onPreviewModuleVisualMap: (slotDoc: ActionMapsDocument, module: ControllerModule) => void;
+}
+
+function makeSlotUid(): string {
+  return `slot-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export const RigCombiner: React.FC<RigCombinerProps> = ({
+  modules,
+  savedRigs,
+  workbench,
+  onWorkbenchChange,
+  onLoadCombinedDocument,
+  onSaveLocalModule,
+  onDeleteLocalModule,
+  onSaveRig,
+  onDeleteRig,
+  onPreviewModuleVisualMap
+}) => {
+  const [internalWorkbench, setInternalWorkbench] = useState<CombinerWorkbenchState>(
+    DEFAULT_COMBINER_WORKBENCH
+  );
+  const activeWorkbench = workbench ?? internalWorkbench;
+  const updateWorkbench = (
+    updater:
+      | CombinerWorkbenchState
+      | ((prev: CombinerWorkbenchState) => CombinerWorkbenchState)
+  ) => {
+    if (onWorkbenchChange) {
+      onWorkbenchChange(updater);
+    } else {
+      setInternalWorkbench(updater);
+    }
+  };
+
+  const { profileName, slots, overlapResolutions } = activeWorkbench;
+
+  const setProfileName = (nextName: string) => {
+    updateWorkbench(prev => ({ ...prev, profileName: nextName }));
+  };
+
+  const setSlots = (
+    updater: CombinerSlotDraft[] | ((prev: CombinerSlotDraft[]) => CombinerSlotDraft[])
+  ) => {
+    updateWorkbench(prev => ({
+      ...prev,
+      slots: typeof updater === 'function' ? updater(prev.slots) : updater
+    }));
+  };
+
+  const setOverlapResolutions = (
+    updater:
+      | Record<string, OverlapResolutionChoice>
+      | ((prev: Record<string, OverlapResolutionChoice>) => Record<string, OverlapResolutionChoice>)
+  ) => {
+    updateWorkbench(prev => ({
+      ...prev,
+      overlapResolutions:
+        typeof updater === 'function' ? updater(prev.overlapResolutions) : updater
+    }));
+  };
+
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -173,7 +231,7 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
 
   const hasDraftSlot = resolvedSlots.some(s => s.module.status === 'draft');
 
-  const renumberSlots = (list: SlotDraftState[]): SlotDraftState[] =>
+  const renumberSlots = (list: CombinerSlotDraft[]): CombinerSlotDraft[] =>
     list.map((item, idx) => ({ ...item, slotInstance: idx + 1 }));
 
   const handleApplyRecipe = (recipe: QuickRigRecipe) => {

@@ -424,7 +424,8 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await expect(page.getByTestId('overlap-row-v_space_brake')).toBeVisible();
     await expect(page.getByTestId('combiner-warning-count')).toHaveText('4');
 
-    // 4. Switch Spacebrake overlap to Use js3 Only and confirm warning count drops from 4 -> 3
+    // 4. Customize profile name + switch Spacebrake overlap to Use js3 Only and confirm warning count drops from 4 -> 3
+    await page.getByTestId('combiner-profile-name-input').fill('My_Custom_Hybrid_Rig');
     await page.getByTestId('overlap-select-v_space_brake').selectOption('slot:3');
     await expect(page.getByTestId('combiner-warning-count')).toHaveText('3');
 
@@ -445,6 +446,13 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js1' })).toBeVisible();
     await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js2' })).toBeVisible();
     await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js3' })).toBeVisible();
+
+    // 6b. Switch back to Rig Combiner tab and confirm assigned rig, profile name, and overlap resolution were preserved
+    await page.getByTestId('tab-rig-combiner').click();
+    await expect(page.getByTestId('combiner-profile-name-input')).toHaveValue('My_Custom_Hybrid_Rig');
+    await expect(page.getByTestId('overlap-select-v_space_brake')).toHaveValue('slot:3');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('3');
+    await page.getByRole('button', { name: /Keybinding Matrix/i }).click();
 
     // 7. Extract js2 (Warthog Throttle, whose Spacebrake was moved to js3) -> Completeness Gate flags Local Draft Only!
     await page.getByTestId('extract-module-js2').click();

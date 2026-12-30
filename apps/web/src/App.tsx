@@ -26,7 +26,11 @@ import { HardwareInspector } from './components/HardwareInspector';
 import { HardwareGeneratorModal } from './components/HardwareGeneratorModal';
 import { JoystickVisualMapModal } from './components/JoystickVisualMapModal';
 import { GuideOverlayModal, type GuideSectionId } from './components/GuideOverlayModal';
-import { RigCombiner } from './components/RigCombiner';
+import {
+  RigCombiner,
+  DEFAULT_COMBINER_WORKBENCH,
+  type CombinerWorkbenchState
+} from './components/RigCombiner';
 import { ExtractModuleModal } from './components/ExtractModuleModal';
 import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
@@ -180,6 +184,39 @@ export const App: React.FC = () => {
   const [savedRigs, setSavedRigs] = useState<SavedRigPreset[]>(() =>
     defaultModuleCatalogProvider.listSavedRigs()
   );
+  const [combinerWorkbench, setCombinerWorkbench] = useState<CombinerWorkbenchState>(() => {
+    try {
+      const raw = window.localStorage.getItem('scbind.combinerWorkbench.v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<CombinerWorkbenchState>;
+        if (parsed && Array.isArray(parsed.slots) && typeof parsed.profileName === 'string') {
+          return {
+            profileName: parsed.profileName,
+            slots: parsed.slots,
+            overlapResolutions: parsed.overlapResolutions || {}
+          };
+        }
+      }
+    } catch {
+      // Ignore storage access errors and fall back to default workbench
+    }
+    return DEFAULT_COMBINER_WORKBENCH;
+  });
+  const handleCombinerWorkbenchChange = (
+    updater:
+      | CombinerWorkbenchState
+      | ((prev: CombinerWorkbenchState) => CombinerWorkbenchState)
+  ) => {
+    setCombinerWorkbench(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      try {
+        window.localStorage.setItem('scbind.combinerWorkbench.v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
+      return next;
+    });
+  };
   const [isContributorToolsOpen, setIsContributorToolsOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [guideSection, setGuideSection] = useState<GuideSectionId | null>(null);
@@ -1041,6 +1078,8 @@ export const App: React.FC = () => {
           <RigCombiner
             modules={catalogModules}
             savedRigs={savedRigs}
+            workbench={combinerWorkbench}
+            onWorkbenchChange={handleCombinerWorkbenchChange}
             onLoadCombinedDocument={handleLoadCombinedDocument}
             onSaveLocalModule={mod => {
               handleSaveLocalModule(mod);
