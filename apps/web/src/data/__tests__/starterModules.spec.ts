@@ -49,12 +49,32 @@ describe('Day-1 Verified Starter Controller Modules', () => {
     }
   });
 
-  it('recognizes VKB EVO Left and VKB EVO Omni-Throttle (OTA) as 100% pin-compatible within the same hardware family', () => {
-    const omniMod = STARTER_CONTROLLER_MODULES.find(m => m.id === 'starter-vkb-evo-l-omni-6dof')!;
-    expect(getHardwareFamilyCompatibility(omniMod, 'vkb-gladiator-evo-omni')).toBe('exact');
-    expect(getHardwareFamilyCompatibility(omniMod, 'vkb-gladiator-evo-l')).toBe('same-family');
-    expect(getHardwareFamilyCompatibility(omniMod, 'vkb-gladiator-evo-r')).toBe('same-family-handed');
-    expect(getHardwareFamilyCompatibility(omniMod, 'warthog-throttle')).toBe('incompatible');
+  it('recognizes all VKB Gladiator NXT EVO SCG variants (Right, Left, Omni OTA) as 100% pin-compatible and emits the selected variant Product name', () => {
+    const strafeMod = STARTER_CONTROLLER_MODULES.find(m => m.id === 'starter-vkb-evo-l-omni-6dof')!;
+    expect(strafeMod.name).not.toMatch(/\b(left|right|omni)\b/i);
+    expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-omni')).toBe('exact');
+    expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-l')).toBe('same-family');
+    expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-r')).toBe('same-family');
+    expect(getHardwareFamilyCompatibility(strafeMod, 'warthog-throttle')).toBe('incompatible');
+
+    const flightMod = STARTER_CONTROLLER_MODULES.find(m => m.id === 'starter-vkb-evo-r-flight-3axis')!;
+    expect(flightMod.name).not.toMatch(/\b(left|right|omni)\b/i);
+    expect(getHardwareFamilyCompatibility(flightMod, 'vkb-gladiator-evo-l')).toBe('same-family');
+
+    // Combining with a targetProductName override emits the chosen physical variant's Product name
+    const combined = combineModulesToDocument(
+      [
+        {
+          slotInstance: 1,
+          module: strafeMod,
+          targetVariantId: 'vkb-gladiator-evo-l',
+          targetProductName: 'VKBsim Gladiator EVO L {0201231D-0000-0000-0000-504944564944}'
+        }
+      ],
+      { profileName: 'LeftVariantTest' }
+    );
+    const js1 = combined.devices.find(d => d.type === 'joystick' && d.instance === 1);
+    expect(js1 && js1.type === 'joystick' && js1.productName).toContain('VKBsim Gladiator EVO L {');
   });
 
   it('every cross-brand Quick Rig Recipe combines with 0 Fatal conflicts, 100% Flight Readiness, and lossless XML round-trip', () => {

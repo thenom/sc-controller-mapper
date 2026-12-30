@@ -39,9 +39,9 @@ import {
   Upload
 } from 'lucide-react';
 import {
-  JOYSTICK_VISUAL_TEMPLATES,
   getHardwareFamilyCompatibility,
   getTemplatesByHardwareFamily,
+  getVisualTemplateById,
   type JoystickLayoutId
 } from '../data/joystickLayouts';
 import { QUICK_RIG_RECIPES, type QuickRigRecipe } from '../data/starterModules';
@@ -136,10 +136,13 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
       .map(s => {
         const mod = moduleById.get(s.moduleId);
         if (!mod) return null;
+        const targetVar = s.targetVariantId ?? mod.preferredVariantId;
+        const variantTpl = getVisualTemplateById(targetVar as JoystickLayoutId);
         return {
           slotInstance: s.slotInstance,
           module: mod,
-          targetVariantId: s.targetVariantId ?? mod.preferredVariantId,
+          targetVariantId: targetVar,
+          targetProductName: variantTpl?.defaultProductName,
           activeAdaptationId: s.activeAdaptationId
         } as RigSlotAssignment;
       })
@@ -378,7 +381,7 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
               <h2 className="text-base font-bold text-white tracking-wider flex items-center gap-2 flex-wrap">
                 <span>Mix-and-Match Rig Combiner &amp; Module Library</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[rgba(0,240,255,0.14)] text-[#00f0ff] border border-[#00f0ff]/35">
-                  Day-1 Client-Side Engine
+                  100% Client-Side
                 </span>
               </h2>
               <p className="text-xs text-[#94a3b8] mt-1">
@@ -538,10 +541,12 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                           <button
                             type="button"
                             onClick={() => {
+                              const variantTpl = getVisualTemplateById(selectedVariant);
                               const singleDoc = moduleToDocument(
                                 mod,
                                 slotState.slotInstance,
-                                slotState.activeAdaptationId
+                                slotState.activeAdaptationId,
+                                variantTpl?.defaultProductName
                               );
                               onPreviewModuleVisualMap(singleDoc, mod);
                             }}
@@ -623,7 +628,7 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                         {familyVariants.length > 1 ? (
                           <label className="block">
                             <span className="text-[10px] font-mono uppercase tracking-wider text-[#8492a6] flex items-center justify-between gap-2">
-                              <span>Your Physical Variant (Same Hardware Family)</span>
+                              <span>Assign Physical Hardware Variant</span>
                               <span
                                 className={`text-[10px] px-1.5 py-0.2 rounded ${
                                   compat === 'exact'
@@ -634,10 +639,10 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                                 }`}
                               >
                                 {compat === 'exact'
-                                  ? 'Exact Match'
+                                  ? 'Default Variant'
                                   : compat === 'same-family'
                                     ? '100% Pin-Compatible'
-                                    : 'Mirrored Hand'}
+                                    : 'Same Family'}
                               </span>
                             </span>
                             <select

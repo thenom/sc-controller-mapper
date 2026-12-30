@@ -200,10 +200,11 @@ export function extractModuleFromDocument(
 export function moduleToDocument(
   module: ControllerModule,
   slotInstance = 1,
-  activeAdaptationId?: string
+  activeAdaptationId?: string,
+  targetProductName?: string
 ): ActionMapsDocument {
   return combineModulesToDocument(
-    [{ slotInstance, module, activeAdaptationId }],
+    [{ slotInstance, module, activeAdaptationId, targetProductName }],
     { profileName: module.name }
   );
 }
@@ -259,7 +260,7 @@ export function detectActionOverlaps(slots: RigSlotAssignment[]): ActionOverlapI
           slotInstance: slot.slotInstance,
           moduleId: slot.module.id,
           moduleName: slot.module.name,
-          productName: slot.module.deviceOptions.productName,
+          productName: slot.targetProductName || slot.module.deviceOptions.productName,
           inputs: rewritten.map(r => r.input)
         });
       }
@@ -342,7 +343,7 @@ export function combineModulesToDocument(
     const joyOption: JoystickDeviceOption = {
       type: 'joystick',
       instance: slot.slotInstance,
-      productName: slot.module.deviceOptions.productName,
+      productName: slot.targetProductName || slot.module.deviceOptions.productName,
       productGuid: slot.module.deviceOptions.productGuid,
       inversions: mergedInversions,
       deadzones: slot.module.deviceOptions.deadzones

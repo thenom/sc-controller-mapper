@@ -135,6 +135,8 @@ export interface RigSlotAssignment {
   module: ControllerModule;
   /** Target physical variant the user actually owns (e.g. 'vkb-gladiator-evo-omni') */
   targetVariantId?: string;
+  /** Optional physical Product name override when assigning a hardware-family module to a specific variant */
+  targetProductName?: string;
   /** Optional axis adaptation preset ID applied to this slot */
   activeAdaptationId?: string;
 }

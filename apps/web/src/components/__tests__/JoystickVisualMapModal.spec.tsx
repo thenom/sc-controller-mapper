@@ -239,7 +239,7 @@ describe('JoystickVisualMapModal', () => {
     );
 
     expect(screen.getByText(/Manual Layout Preview/i)).toBeInTheDocument();
-    expect(screen.getByText(/No Day-1 visual diagram automatically matched/i)).toBeInTheDocument();
+    expect(screen.getByText(/No built-in visual diagram automatically matched/i)).toBeInTheDocument();
     expect(screen.getByText(/→ Export: js2/i)).toBeInTheDocument();
 
     // Print / PDF button invokes window.print in zero-layout fallback, sets document.title, and cleans up on afterprint
@@ -365,4 +365,3 @@ describe('JoystickVisualMapModal', () => {
     unmount();
   });
 });
-

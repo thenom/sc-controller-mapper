@@ -104,17 +104,17 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
  * from joystickLayouts.ts, 0 Fatal conflicts, and passes the >=80% Role Completeness Gate.
  */
 export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
-  // 1. VKB Gladiator NXT EVO R — 3-Axis Flight & Combat
+  // 1. VKB Gladiator NXT EVO — 3-Axis Flight & Combat
   {
     id: 'starter-vkb-evo-r-flight-3axis',
     schemaVersion: 1,
-    name: 'VKB EVO Right — 3-Axis Flight & Combat',
+    name: 'VKB Gladiator NXT EVO — 3-Axis Flight & Combat',
     description:
-      'Complete standalone right-hand space combat stick: Pitch (Y), Yaw (X), Roll (Twist Z), dual-stage weapons, targeting, countermeasures, shields, power, and Master Modes.',
+      'Complete standalone 3-axis space combat stick role (assignable to VKB EVO Right, Left, or Omni-Throttle): Pitch (Y), Yaw (X), Roll (Twist Z), dual-stage weapons, targeting, countermeasures, shields, power, and Master Modes.',
     role: 'flight-primary',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     preferredVariantId: 'vkb-gladiator-evo-r',
-    compatibleVariantIds: ['vkb-gladiator-evo-r'],
+    compatibleVariantIds: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
     source: 'verified-starter',
     status: 'complete',
     author: 'SCBind Verified Starter',
@@ -141,27 +141,27 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
         id: 'airplane-roll-x-yaw-twist',
         label: 'Classic Flight-Sim Swap (Roll on X, Yaw on Twist)',
         description: 'Swaps X and Twist Z so lateral stick deflection rolls and wrist twist yaws.',
-        applicableVariants: ['vkb-gladiator-evo-r'],
+        applicableVariants: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
         keySwaps: { x: 'rotz', rotz: 'x' }
       }
     ],
     notes:
-      'Default space-sim layout puts Yaw on X for precision gunnery and Roll on Twist Z. Toggle the Classic Flight-Sim adaptation to swap X and Twist Z.',
+      'Default space-sim layout puts Yaw on X for precision gunnery and Roll on Twist Z. Compatible with any VKB EVO SCG variant (Right, Left, or Omni); toggle the Classic Flight-Sim adaptation to swap X and Twist Z.',
     createdAt: STARTER_TIMESTAMP,
     updatedAt: STARTER_TIMESTAMP
   },
 
-  // 2. VKB Gladiator NXT EVO R — Pedals-Paired Flight & Combat
+  // 2. VKB Gladiator NXT EVO — Pedals-Paired Flight & Combat
   {
     id: 'starter-vkb-evo-r-flight-pedals',
     schemaVersion: 1,
-    name: 'VKB EVO Right — Pedals-Paired Flight & Combat',
+    name: 'VKB Gladiator NXT EVO — Pedals-Paired Flight & Combat',
     description:
-      'Right-hand SCG Premium combat stick mapped to Pitch (Y) and Roll (X) with Twist unlocked/free so dedicated rudder pedals cleanly own Yaw without axis overlap.',
+      'SCG Premium combat stick role (assignable to VKB EVO Right, Left, or Omni-Throttle) mapped to Pitch (Y) and Roll (X) with Twist free so dedicated rudder pedals cleanly own Yaw without axis overlap.',
     role: 'flight-primary-pedals',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     preferredVariantId: 'vkb-gladiator-evo-r',
-    compatibleVariantIds: ['vkb-gladiator-evo-r'],
+    compatibleVariantIds: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
     source: 'verified-starter',
     status: 'complete',
     author: 'SCBind Verified Starter',
@@ -186,17 +186,17 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
     updatedAt: STARTER_TIMESTAMP
   },
 
-  // 3. VKB Gladiator NXT EVO L / Omni-Throttle (OTA) — 6DOF Strafe & Systems
+  // 3. VKB Gladiator NXT EVO — 6DOF Strafe & Systems
   {
     id: 'starter-vkb-evo-l-omni-6dof',
     schemaVersion: 1,
-    name: 'VKB EVO Left / Omni-Throttle (OTA) — 6DOF Strafe & Systems',
+    name: 'VKB Gladiator NXT EVO — 6DOF Strafe & Systems',
     description:
-      'Shared VKB SCG Left hardware-family module compatible with both the 45° Omni-Throttle (OTA) and upright Left EVO stick: 6DOF strafe, speed limiter, boost/brake, decoupled, landing, scan, power, and quantum.',
+      '6DOF throttle/strafe role for any VKB Gladiator NXT EVO SCG stick (Omni-Throttle OTA, upright Left, or Right): longitudinal/lateral/vertical strafe, speed limiter, boost/brake, decoupled, landing, scan, power, and quantum.',
     role: 'throttle-6dof',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     preferredVariantId: 'vkb-gladiator-evo-omni',
-    compatibleVariantIds: ['vkb-gladiator-evo-omni', 'vkb-gladiator-evo-l'],
+    compatibleVariantIds: ['vkb-gladiator-evo-omni', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-r'],
     source: 'verified-starter',
     status: 'complete',
     author: 'SCBind Verified Starter',
@@ -269,10 +269,10 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       },
       {
         id: 'upright-left-stick-standard',
-        label: 'Upright Left EVO Standard Polarity',
+        label: 'Upright EVO Stick Standard Polarity',
         description:
-          'Sets neutral axis polarity for an upright VKB Gladiator NXT EVO Left without the 45° OTA adapter.',
-        applicableVariants: ['vkb-gladiator-evo-l'],
+          'Sets neutral axis polarity for an upright VKB Gladiator NXT EVO stick without the 45° OTA adapter.',
+        applicableVariants: ['vkb-gladiator-evo-l', 'vkb-gladiator-evo-r'],
         inversionOverrides: {
           flight_strafe_vertical: false,
           flight_strafe_longitudinal: false
@@ -280,7 +280,7 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       }
     ],
     notes:
-      'Works identically on both VKB EVO Left (upright) and VKB EVO Omni-Throttle (OTA) because both use the exact same SCG Premium electronics and DirectInput mapping.',
+      'Works identically across VKB EVO Omni-Throttle (OTA), upright Left, and Right sticks because all three use the exact same SCG Premium electronics and DirectInput mapping.',
     createdAt: STARTER_TIMESTAMP,
     updatedAt: STARTER_TIMESTAMP
   },

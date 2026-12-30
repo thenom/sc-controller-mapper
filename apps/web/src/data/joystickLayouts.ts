@@ -64,6 +64,8 @@ export interface JoystickVisualTemplate {
   hardwareFamily: HardwareFamilyId;
   /** Physical ergonomic handedness for distinguishing mirrored variants in the same family */
   handedness: 'right' | 'left' | 'ambidextrous' | 'feet';
+  /** Canonical Star Citizen <options Product="..."> string for this physical hardware variant */
+  defaultProductName: string;
   description: string;
   imageUrl: string;
   imageAspectRatio: string;
@@ -347,6 +349,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     category: 'omni-throttle',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     handedness: 'left',
+    defaultProductName: 'VKBsim Gladiator EVO L OTA {0201231D-0000-0000-0000-504944564944}',
     description: 'Left-hand Space Combat Grip mounted on the 45° angled Omni-Throttle Adapter for 6DOF strafe control.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-omni.png',
     imageAspectRatio: '1 / 1',
@@ -367,6 +370,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     category: 'flight-stick',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     handedness: 'right',
+    defaultProductName: 'VKBsim Gladiator EVO R {0200231D-0000-0000-0000-504944564944}',
     description: 'Right-hand VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) with 3x 4-way hats, 8-way ministick, dual triggers, and base encoders.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-r.png',
     imageAspectRatio: '10 / 11',
@@ -386,6 +390,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     category: 'flight-stick',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     handedness: 'left',
+    defaultProductName: 'VKBsim Gladiator EVO L {0201231D-0000-0000-0000-504944564944}',
     description: 'Left-hand VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) upright HOSAS grip.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-l.png',
     imageAspectRatio: '10 / 11',
@@ -405,6 +410,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     category: 'flight-stick',
     hardwareFamily: 'tm-warthog-stick',
     handedness: 'right',
+    defaultProductName: 'Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}',
     description: 'All-metal A-10C replica flight stick with dual-stage trigger, Trim POV hat, TMS, DMS, CMS, Weapon Release, Master Mode, and Pinkie Paddle.',
     imageUrl: '/images/hardware/warthog-stick.png',
     imageAspectRatio: '4 / 5',
@@ -556,6 +562,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     category: 'throttle',
     hardwareFamily: 'tm-warthog-throttle',
     handedness: 'left',
+    defaultProductName: 'Throttle - HOTAS Warthog {0404044F-0000-0000-0000-504944564944}',
     description: '2-section diagram showing the full dual-throttle console panel above and zoomed-in right/left handle switches below.',
     imageUrl: '/images/hardware/warthog-throttle.png',
     imageAspectRatio: '9 / 10',
@@ -769,6 +776,7 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     category: 'pedals',
     hardwareFamily: 'saitek-rudder-pedals',
     handedness: 'feet',
+    defaultProductName: 'Saitek Pro Flight Rudder Pedals {076306A3-0000-0000-0000-504944564944}',
     description: '3-axis flight rudder pedals with independent Left & Right proportional toe brakes and parallel sliding rudder rail.',
     imageUrl: '/images/hardware/saitek-rudder-pedals.png',
     imageAspectRatio: '11 / 10',
