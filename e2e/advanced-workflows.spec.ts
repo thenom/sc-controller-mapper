@@ -474,5 +474,18 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await page.getByTestId('extract-module-name-input').fill('My Extracted VKB EVO Right');
     await page.getByTestId('save-extracted-module-btn').click();
     await expect(page.getByTestId('extract-module-saved-notice')).toContainText('Complete Local Module');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // 9. Test newly added cross-brand VKB EVO + T.16000M (6DOF HOSAS) recipe & T.16000M Visual Binding Map
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-vkb-t16000m-hosas').click();
+    await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('T.16000M FCS');
+    await page.getByTestId('open-visual-map-js2').click();
+    await expect(page.locator('img[src="/images/hardware/t16000m-fcs.png"]')).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 });

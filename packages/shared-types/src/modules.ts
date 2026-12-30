@@ -9,6 +9,10 @@ export type HardwareFamilyId =
   | 'vkb-gladiator-nxt-evo-scg'
   | 'tm-warthog-stick'
   | 'tm-warthog-throttle'
+  | 'tm-t16000m'
+  | 'tm-twcs-throttle'
+  | 'logitech-x56-stick'
+  | 'logitech-x56-throttle'
   | 'saitek-rudder-pedals'
   | 'generic-joystick';
 

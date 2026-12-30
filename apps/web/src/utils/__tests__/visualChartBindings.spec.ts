@@ -12,7 +12,7 @@ import {
 } from '../visualChartBindings';
 
 describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
-  it('registers all 6 Day-1 visual hardware templates', () => {
+  it('registers all 10 visual hardware templates', () => {
     const ids = JOYSTICK_VISUAL_TEMPLATES.map(t => t.id);
     expect(ids).toEqual(
       expect.arrayContaining([
@@ -21,10 +21,48 @@ describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
         'vkb-gladiator-evo-omni',
         'warthog-stick',
         'warthog-throttle',
+        't16000m-fcs',
+        'twcs-throttle',
+        'x56-stick',
+        'x56-throttle',
         'saitek-rudder-pedals'
       ])
     );
-    expect(JOYSTICK_VISUAL_TEMPLATES).toHaveLength(6);
+    expect(JOYSTICK_VISUAL_TEMPLATES).toHaveLength(10);
+  });
+
+  it('auto-matches T.16000M FCS, TWCS Throttle, and Logitech/Saitek X56 Stick & Throttle', () => {
+    expect(
+      matchDeviceToVisualTemplate({
+        productName: 'T.16000M {B10A044F-0000-0000-0000-504944564944}',
+        displayName: 'T.16000M',
+        vidPid: { vid: '044f', pid: 'b10a' }
+      })?.template.id
+    ).toBe('t16000m-fcs');
+
+    expect(
+      matchDeviceToVisualTemplate({
+        productName: 'TWCS Throttle {B687044F-0000-0000-0000-504944564944}',
+        displayName: 'TWCS Throttle',
+        vidPid: { vid: '044f', pid: 'b687' }
+      })?.template.id
+    ).toBe('twcs-throttle');
+
+    expect(
+      matchDeviceToVisualTemplate({
+        productName: 'Saitek Pro Flight X-56 Rhino Stick {22210738-0000-0000-0000-504944564944}',
+        displayName: 'Saitek Pro Flight X-56 Rhino Stick',
+        vidPid: { vid: '0738', pid: '2221' }
+      })?.template.id
+    ).toBe('x56-stick');
+
+    expect(
+      matchDeviceToVisualTemplate({
+        productName: 'Saitek Pro Flight X-56 Rhino Throttle {A2210738-0000-0000-0000-504944564944}',
+        displayName: 'Saitek Pro Flight X-56 Rhino Throttle',
+        vidPid: { vid: '0738', pid: 'a221' }
+      })?.template.id
+    ).toBe('x56-throttle');
   });
 
   it('distinguishes VKB Gladiator EVO Right, Left, and Omni-Throttle OTA accurately', () => {
@@ -83,7 +121,7 @@ describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
     expect(byVidPid?.matchReason).toBe('vidpid');
 
     // Unlisted device returns null
-    expect(matchDeviceToVisualTemplate({ displayName: 'T.16000M' })).toBeNull();
+    expect(matchDeviceToVisualTemplate({ displayName: 'Unknown Custom Stick' })).toBeNull();
   });
 });
 

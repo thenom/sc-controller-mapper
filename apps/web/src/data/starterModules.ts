@@ -98,6 +98,61 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_movement', action: 'v_ifcs_toggle_esp', key: 'button29', activationMode: 'press' }
 ];
 
+const T16000M_SHARED_COMBAT_SPECS: RawActionSpec[] = [
+  // Grip Trigger & Top Buttons (B1–B4)
+  { map: 'spaceship_weapons', action: 'v_attack_group1', key: 'button1', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_attack_group2', key: 'button2', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_toggle_launch_missile', key: 'button3', activationMode: 'press' },
+  { map: 'spaceship_movement', action: 'v_master_mode_cycle', key: 'button4', activationMode: 'press' },
+  // 8-Way POV Hat: Targeting
+  { map: 'spaceship_targeting_advanced', action: 'v_target_under_reticle', key: 'hat1_up', activationMode: 'press' },
+  { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_hostile_fwd', key: 'hat1_right', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_target_unlock', key: 'hat1_down', activationMode: 'press' },
+  { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_all_fwd', key: 'hat1_left', activationMode: 'press' },
+  // Left Base Bank (B5–B10): Countermeasures & Weapon Modes
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch', key: 'button5', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_noise_launch', key: 'button6', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch_panic', key: 'button7', activationMode: 'press' },
+  { map: 'seat_general', action: 'v_toggle_missile_mode', key: 'button8', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_weapon_gimbals_state_toggle', key: 'button9', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_weapon_staggered_fire_toggle', key: 'button10', activationMode: 'press' },
+  // Right Base Bank (B11–B16): Power Assignments & Shields
+  { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', key: 'button11', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', key: 'button12', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', key: 'button13', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_engineering_assignment_reset', key: 'button14', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_reset_level', key: 'button15', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_look_ahead_enable', key: 'button16', activationMode: 'press' }
+];
+
+const X56_STICK_SHARED_COMBAT_SPECS: RawActionSpec[] = [
+  // Main Trigger, Top A, Side B, Pinky D & Lever
+  { map: 'spaceship_weapons', action: 'v_attack_group1', key: 'button1', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_toggle_launch_missile', key: 'button2', activationMode: 'press' },
+  { map: 'spaceship_movement', action: 'v_master_mode_cycle', key: 'button3', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_weapon_gimbals_state_toggle', key: 'button5', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_attack_group2', key: 'button6', activationMode: 'press' },
+  // Thumb Ministick C: Cockpit Freelook
+  { map: 'spaceship_view', action: 'v_view_yaw', key: 'rotx' },
+  { map: 'spaceship_view', action: 'v_view_pitch', key: 'roty' },
+  { map: 'spaceship_view', action: 'v_view_freelook_mode', key: 'button4', activationMode: 'hold' },
+  // Main POV Hat: Shield Distribution
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_forward', key: 'hat1_up', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_right', key: 'hat1_right', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_back', key: 'hat1_down', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_left', key: 'hat1_left', activationMode: 'press' },
+  // H1 Witch Hat (B7–B10): Targeting
+  { map: 'spaceship_targeting_advanced', action: 'v_target_under_reticle', key: 'button7', activationMode: 'press' },
+  { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_hostile_fwd', key: 'button8', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_target_unlock', key: 'button9', activationMode: 'press' },
+  { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_all_fwd', key: 'button10', activationMode: 'press' },
+  // H2 Castle Hat (B11–B14): Countermeasures & Missile Mode
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch', key: 'button11', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_noise_launch', key: 'button12', activationMode: 'press' },
+  { map: 'seat_general', action: 'v_toggle_missile_mode', key: 'button13', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch_panic', key: 'button14', activationMode: 'press' }
+];
+
 /**
  * Verified Day-1 Starter Controller Modules.
  * Every module uses 100% live Star Citizen catalog action names, verified DirectInput controls
@@ -484,6 +539,381 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       'Popular for dual-stick combat pilots who prefer Yaw on right-stick X and Roll on foot pedals.',
     createdAt: STARTER_TIMESTAMP,
     updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 8. Thrustmaster T.16000M FCS — 3-Axis Flight & Combat
+  {
+    id: 'starter-t16000m-flight-3axis',
+    schemaVersion: 1,
+    name: 'Thrustmaster T.16000M FCS — 3-Axis Flight & Combat',
+    description:
+      'Ambidextrous 3-axis combat stick role: Pitch (Y), Yaw (X), Roll (Twist Z), POV targeting, grip weapons/missiles/Master Mode, and dual 6-button base banks for countermeasures, power, and shields.',
+    role: 'flight-primary',
+    hardwareFamily: 'tm-t16000m',
+    preferredVariantId: 't16000m-fcs',
+    compatibleVariantIds: ['t16000m-fcs'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'T.16000M {B10A044F-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_move_pitch: false,
+        flight_move_yaw: false,
+        flight_move_roll: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      { map: 'spaceship_movement', action: 'v_pitch', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_yaw', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_roll', key: 'rotz' },
+      ...T16000M_SHARED_COMBAT_SPECS
+    ]),
+    axisAdaptations: [
+      {
+        id: 't16000m-airplane-roll-x-yaw-twist',
+        label: 'Classic Flight-Sim Swap (Roll on X, Yaw on Twist)',
+        description: 'Swaps X and Twist Z so lateral stick deflection rolls and wrist twist yaws.',
+        applicableVariants: ['t16000m-fcs'],
+        keySwaps: { x: 'rotz', rotz: 'x' }
+      }
+    ],
+    notes:
+      'Ambidextrous T.16000M FCS combat layout. Pairs seamlessly with a second T.16000M (6DOF role), TWCS Throttle, or Warthog Throttle.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 9. Thrustmaster T.16000M FCS — Pedals-Paired Flight & Combat
+  {
+    id: 'starter-t16000m-flight-pedals',
+    schemaVersion: 1,
+    name: 'Thrustmaster T.16000M FCS — Pedals-Paired Flight & Combat',
+    description:
+      'Ambidextrous combat stick mapped to Pitch (Y) and Roll (X) with Twist Z left free so dedicated rudder pedals cleanly own Yaw.',
+    role: 'flight-primary-pedals',
+    hardwareFamily: 'tm-t16000m',
+    preferredVariantId: 't16000m-fcs',
+    compatibleVariantIds: ['t16000m-fcs'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'T.16000M {B10A044F-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_move_pitch: false,
+        flight_move_roll: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      { map: 'spaceship_movement', action: 'v_pitch', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_roll', key: 'x' },
+      ...T16000M_SHARED_COMBAT_SPECS
+    ]),
+    notes: 'Pair with Saitek Rudder Pedals (Yaw) or any rudder pedal module.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 10. Thrustmaster T.16000M FCS — 6DOF Strafe & Systems (HOSAS Throttle Stick)
+  {
+    id: 'starter-t16000m-6dof',
+    schemaVersion: 1,
+    name: 'Thrustmaster T.16000M FCS — 6DOF Strafe & Systems',
+    description:
+      '6DOF translational strafe & ship-systems role for an ambidextrous T.16000M FCS stick: Forward/Back (Y), Lateral (X), Vertical (Twist Z), Speed Limiter (Slider), Boost/Brake, Decoupled, Quantum, Scan, and Power.',
+    role: 'throttle-6dof',
+    hardwareFamily: 'tm-t16000m',
+    preferredVariantId: 't16000m-fcs',
+    compatibleVariantIds: ['t16000m-fcs'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'T.16000M {B10A044F-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_strafe_longitudinal: false,
+        flight_strafe_lateral: false,
+        flight_strafe_vertical: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      // 6DOF Strafe & Base Throttle Slider
+      { map: 'spaceship_movement', action: 'v_strafe_longitudinal', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_strafe_lateral', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_strafe_vertical', key: 'rotz' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_abs', key: 'slider1' },
+      // Grip Buttons (B1–B4): Boost, Spacebrake, Decoupled, Quantum Engage
+      { map: 'spaceship_movement', action: 'v_afterburner', key: 'button1', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_space_brake', key: 'button2', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_vector_decoupling_toggle', key: 'button3', activationMode: 'press' },
+      { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button4', activationMode: 'delayed_press' },
+      // POV Hat: Landing, VTOL, ATC, Doors
+      { map: 'spaceship_movement', action: 'v_toggle_landing_system', key: 'hat1_up', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_vtol_toggle', key: 'hat1_right', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_atc_request', key: 'hat1_down', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_all_doors', key: 'hat1_left', activationMode: 'press' },
+      // Left Base Bank (B5–B10): Master Mode NAV, Scan, Ping, Cruise, Mining
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button5', activationMode: 'delayed_press' },
+      { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button6', activationMode: 'press' },
+      { map: 'spaceship_radar', action: 'v_invoke_ping', key: 'button7', activationMode: 'hold' },
+      { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button8', activationMode: 'hold' },
+      { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'button9', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_mining_mode', key: 'button10', activationMode: 'press' },
+      // Right Base Bank (B11–B16): Flight Ready, Power & Lights
+      { map: 'spaceship_general', action: 'v_flightready', key: 'button11', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle', key: 'button12', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_weapons', key: 'button13', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_shields', key: 'button14', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_thrusters', key: 'button15', activationMode: 'press' },
+      { map: 'lights_controller', action: 'v_lights', key: 'button16', activationMode: 'press' }
+    ]),
+    axisAdaptations: [
+      {
+        id: 't16000m-invert-forward-strafe',
+        label: 'Invert Forward/Back Strafe (Y)',
+        description: 'Flips longitudinal strafe polarity if push-forward currently flies backward.',
+        applicableVariants: ['t16000m-fcs'],
+        inversionOverrides: {
+          flight_strafe_longitudinal: true
+        }
+      }
+    ],
+    notes:
+      'Ideal HOSAS off-hand 6DOF stick—pairs directly with a VKB Gladiator NXT EVO, Warthog Stick, X56 Stick, or a second T.16000M.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 11. Thrustmaster TWCS Throttle — Throttle, 6DOF Slew & Ship Systems
+  {
+    id: 'starter-twcs-throttle-6dof',
+    schemaVersion: 1,
+    name: 'Thrustmaster TWCS Throttle — Throttle, 6DOF Slew & Ship Systems',
+    description:
+      'Linear rail throttle (Z), front index analog ministick for 6DOF lateral/vertical strafe (X/Y), pinky antenna speed limiter (Slider1), front boost/brake & rocker, and 3 side thumb hats for landing, scan, quantum, and power.',
+    role: 'throttle-6dof',
+    hardwareFamily: 'tm-twcs-throttle',
+    preferredVariantId: 'twcs-throttle',
+    compatibleVariantIds: ['twcs-throttle'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'TWCS Throttle {B687044F-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_strafe_longitudinal: true
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      // Main Linear Throttle, Index Ministick Strafe & Pinky Dial Speed Limiter
+      { map: 'spaceship_movement', action: 'v_strafe_longitudinal', key: 'z' },
+      { map: 'spaceship_movement', action: 'v_strafe_lateral', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_strafe_vertical', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_abs', key: 'slider1' },
+      // Front Finger Controls: Boost, Spacebrake, Speed Step Rocker & Ministick Ping
+      { map: 'spaceship_movement', action: 'v_afterburner', key: 'button2', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_space_brake', key: 'button3', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_increment', key: 'button4', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_decrement', key: 'button5', activationMode: 'press' },
+      { map: 'spaceship_radar', action: 'v_invoke_ping', key: 'button6', activationMode: 'hold' },
+      // Side Orange Thumb Button: Decoupled
+      { map: 'spaceship_movement', action: 'v_ifcs_vector_decoupling_toggle', key: 'button1', activationMode: 'press' },
+      // Top POV Hat: Landing, VTOL, ATC, Doors
+      { map: 'spaceship_movement', action: 'v_toggle_landing_system', key: 'hat1_up', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_vtol_toggle', key: 'hat1_right', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_atc_request', key: 'hat1_down', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_all_doors', key: 'hat1_left', activationMode: 'press' },
+      // Middle 4-Way Hat (B7–B10): Quantum & Scanning
+      { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button7', activationMode: 'delayed_press' },
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button8', activationMode: 'delayed_press' },
+      { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button9', activationMode: 'press' },
+      { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button10', activationMode: 'hold' },
+      // Lower Castle Hat (B11–B14): Power, Lights & Cruise
+      { map: 'spaceship_general', action: 'v_flightready', key: 'button11', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle', key: 'button12', activationMode: 'press' },
+      { map: 'lights_controller', action: 'v_lights', key: 'button13', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'button14', activationMode: 'press' }
+    ]),
+    notes:
+      'Front rudder paddle (RotZ) is left unbound by default so it does not overlap stick twist or dedicated pedals; bind it to Roll or Yaw in the Binding Matrix if desired.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 12. Logitech / Saitek X56 Rhino Stick — 3-Axis Flight & Combat
+  {
+    id: 'starter-x56-stick-flight-3axis',
+    schemaVersion: 1,
+    name: 'Logitech / Saitek X56 Stick — 3-Axis Flight & Combat',
+    description:
+      '3-axis space-sim combat stick: Pitch (Y), Yaw (X), Roll (Twist Z), thumb ministick freelook, POV shields, H1 targeting, H2 countermeasures, dual-trigger weapons, and Master Mode.',
+    role: 'flight-primary',
+    hardwareFamily: 'logitech-x56-stick',
+    preferredVariantId: 'x56-stick',
+    compatibleVariantIds: ['x56-stick'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'Saitek Pro Flight X-56 Rhino Stick {22210738-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_move_pitch: false,
+        flight_move_yaw: false,
+        flight_move_roll: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      { map: 'spaceship_movement', action: 'v_pitch', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_yaw', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_roll', key: 'rotz' },
+      ...X56_STICK_SHARED_COMBAT_SPECS
+    ]),
+    axisAdaptations: [
+      {
+        id: 'x56-airplane-roll-x-yaw-twist',
+        label: 'Classic Flight-Sim Swap (Roll on X, Yaw on Twist)',
+        description: 'Swaps X and Twist Z so lateral stick deflection rolls and wrist twist yaws.',
+        applicableVariants: ['x56-stick'],
+        keySwaps: { x: 'rotz', rotz: 'x' }
+      }
+    ],
+    notes:
+      'Includes full thumb-ministick cockpit freelook alongside H1 targeting and H2 countermeasures.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 13. Logitech / Saitek X56 Rhino Stick — Pedals-Paired Flight & Combat
+  {
+    id: 'starter-x56-stick-flight-pedals',
+    schemaVersion: 1,
+    name: 'Logitech / Saitek X56 Stick — Pedals-Paired Flight & Combat',
+    description:
+      'X56 combat stick mapped to Pitch (Y) and Roll (X) with Twist Z left free so dedicated rudder pedals own Yaw without axis overlap.',
+    role: 'flight-primary-pedals',
+    hardwareFamily: 'logitech-x56-stick',
+    preferredVariantId: 'x56-stick',
+    compatibleVariantIds: ['x56-stick'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'Saitek Pro Flight X-56 Rhino Stick {22210738-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_move_pitch: false,
+        flight_move_roll: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      { map: 'spaceship_movement', action: 'v_pitch', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_roll', key: 'x' },
+      ...X56_STICK_SHARED_COMBAT_SPECS
+    ]),
+    notes: 'Pair with Saitek Rudder Pedals (Yaw) or another rudder pedal module.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 14. Logitech / Saitek X56 Rhino Dual Throttle — Dual Throttle, 6DOF Slew & Systems
+  {
+    id: 'starter-x56-throttle-6dof',
+    schemaVersion: 1,
+    name: 'Logitech / Saitek X56 Throttle — Dual Throttle, 6DOF Slew & Systems',
+    description:
+      'Dual throttle (X), thumb analog ministick 6DOF lateral/vertical strafe (RotX/RotY), top/bottom rotary speed & acceleration limiters, front H/I boost & spacebrake, H3/H4 hats, and full metal SW/TGL console.',
+    role: 'throttle-6dof',
+    hardwareFamily: 'logitech-x56-throttle',
+    preferredVariantId: 'x56-throttle',
+    compatibleVariantIds: ['x56-throttle'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'Saitek Pro Flight X-56 Rhino Throttle {A2210738-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_strafe_longitudinal: true
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      // Main Throttle, Thumb Ministick 6DOF Strafe & F/G Rotary Limiters
+      { map: 'spaceship_movement', action: 'v_strafe_longitudinal', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_strafe_lateral', key: 'rotx' },
+      { map: 'spaceship_movement', action: 'v_strafe_vertical', key: 'roty' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_abs', key: 'z' },
+      { map: 'spaceship_movement', action: 'v_accel_range_abs', key: 'rotz' },
+      // Front Grip: H Boost, I Spacebrake, K1 Speed Step & Pinky Power Throttle
+      { map: 'spaceship_movement', action: 'v_afterburner', key: 'button5', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_space_brake', key: 'button4', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_increment', key: 'button28', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_decrement', key: 'button29', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_throttle_up', key: 'button30', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_throttle_down', key: 'button31', activationMode: 'press' },
+      // Side Thumb Buttons & Rotary Pushes
+      { map: 'spaceship_movement', action: 'v_ifcs_vector_decoupling_toggle', key: 'button1', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_toggle', key: 'button2', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_toggle_gforce_safety', key: 'button3', activationMode: 'press' },
+      { map: 'spaceship_radar', action: 'v_invoke_ping', key: 'button32', activationMode: 'hold' },
+      { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'button33', activationMode: 'press' },
+      // H3 Hat (B20–B23): Quantum & Scanning
+      { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button20', activationMode: 'delayed_press' },
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button21', activationMode: 'delayed_press' },
+      { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button22', activationMode: 'press' },
+      { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button23', activationMode: 'hold' },
+      // H4 Hat (B24–B27): Engineering Power Assignments
+      { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', key: 'button24', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', key: 'button25', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_reset', key: 'button26', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', key: 'button27', activationMode: 'press' },
+      // Base Metal Switches SW1–SW6 (B6–B11): Landing, VTOL, ATC, Lights, Doors, Autoland
+      { map: 'spaceship_movement', action: 'v_toggle_landing_system', key: 'button6', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_vtol_toggle', key: 'button7', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_atc_request', key: 'button8', activationMode: 'press' },
+      { map: 'lights_controller', action: 'v_lights', key: 'button9', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_all_doors', key: 'button10', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_autoland', key: 'button11', activationMode: 'delayed_press' },
+      // Base Toggles TGL1–TGL4 (B12–B19): Power, Mining, View & HUD
+      { map: 'spaceship_general', action: 'v_flightready', key: 'button12', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle', key: 'button13', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_weapons', key: 'button14', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_shields', key: 'button15', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_thrusters', key: 'button16', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_mining_mode', key: 'button17', activationMode: 'press' },
+      { map: 'spaceship_view', action: 'v_view_cycle_fwd', key: 'button18', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_flight_advanced_hud_toggle', key: 'button19', activationMode: 'press' }
+    ]),
+    notes:
+      'Pairs cleanly with the X56 Stick, VKB Gladiator EVO, or Warthog Stick. Lock the dual throttle levers together for unified X-axis longitudinal strafe.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
   }
 ];
 
@@ -547,6 +977,42 @@ export const QUICK_RIG_RECIPES: QuickRigRecipe[] = [
       { slotInstance: 1, moduleId: 'starter-warthog-stick-flight', targetVariantId: 'warthog-stick' },
       { slotInstance: 2, moduleId: 'starter-warthog-throttle-6dof', targetVariantId: 'warthog-throttle' },
       { slotInstance: 3, moduleId: 'starter-saitek-pedals-yaw', targetVariantId: 'saitek-rudder-pedals' }
+    ]
+  },
+  {
+    id: 'recipe-vkb-t16000m-hosas',
+    name: 'VKB EVO + Thrustmaster T.16000M (6DOF HOSAS)',
+    tagline: 'Cross-brand VKB combat stick + T.16000M throttle stick',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-vkb-evo-r-flight-3axis', targetVariantId: 'vkb-gladiator-evo-r' },
+      { slotInstance: 2, moduleId: 'starter-t16000m-6dof', targetVariantId: 't16000m-fcs' }
+    ]
+  },
+  {
+    id: 'recipe-vkb-twcs-hotas',
+    name: 'VKB EVO + Thrustmaster TWCS Throttle',
+    tagline: 'Popular mid-tier hybrid HOTAS',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-vkb-evo-r-flight-3axis', targetVariantId: 'vkb-gladiator-evo-r' },
+      { slotInstance: 2, moduleId: 'starter-twcs-throttle-6dof', targetVariantId: 'twcs-throttle' }
+    ]
+  },
+  {
+    id: 'recipe-t16000m-twcs-hotas',
+    name: 'Thrustmaster T.16000M FCS + TWCS Throttle',
+    tagline: 'Complete FCS HOTAS with 6DOF ministick',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-t16000m-flight-3axis', targetVariantId: 't16000m-fcs' },
+      { slotInstance: 2, moduleId: 'starter-twcs-throttle-6dof', targetVariantId: 'twcs-throttle' }
+    ]
+  },
+  {
+    id: 'recipe-x56-hotas',
+    name: 'Logitech / Saitek X56 Rhino HOTAS',
+    tagline: '3-axis combat stick + dual throttle console',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-x56-stick-flight-3axis', targetVariantId: 'x56-stick' },
+      { slotInstance: 2, moduleId: 'starter-x56-throttle-6dof', targetVariantId: 'x56-throttle' }
     ]
   }
 ];
