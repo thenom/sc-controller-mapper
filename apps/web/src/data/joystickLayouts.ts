@@ -9,6 +9,8 @@ export type JoystickLayoutId =
   | 'vkb-gladiator-evo-r'
   | 'vkb-gladiator-evo-l'
   | 'vkb-gladiator-evo-omni'
+  | 'virpil-alpha-right'
+  | 'virpil-alpha-left'
   | 'warthog-stick'
   | 'warthog-throttle'
   | 't16000m-fcs'
@@ -1442,6 +1444,411 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
             primaryCode: 'rotz'
           }
         ]
+      }
+    ]
+  },
+  {
+    id: 'virpil-alpha-right',
+    name: 'VIRPIL Constellation ALPHA (Right)',
+    shortName: 'VIRPIL ALPHA Right',
+    manufacturer: 'VIRPIL Controls',
+    category: 'flight-stick',
+    hardwareFamily: 'virpil-constellation-alpha',
+    handedness: 'right',
+    defaultProductName: 'RIGHT VPC Stick WarBRD {43EB3344-0000-0000-0000-504944564944}',
+    description: 'Right-hand VIRPIL Constellation ALPHA / ALPHA Prime grip with dual-stage + flip triggers, 3× 4-way hats, 2-way index switch, analog ministick, scroll wheel, and brake lever.',
+    imageUrl: '/images/hardware/virpil-alpha-right.png',
+    imageAspectRatio: '34 / 43',
+    vidPids: [
+      { vid: '3344', pid: '43eb' },
+      { vid: '3344', pid: '40cb' },
+      { vid: '3344', pid: '00cb' },
+      { vid: '3344', pid: '412f' },
+      { vid: '3344', pid: '43f4' },
+      { vid: '3344', pid: '4390' },
+      { vid: '03eb', pid: '2048' }
+    ],
+    namePatterns: [
+      /right.*vpc.*(alpha|stick|warbrd|mt-?50)/i,
+      /(virpil|vpc).*alpha.*(right|\br\b)/i,
+      /constellation.*alpha.*(right|\br\b)/i
+    ],
+    controls: [
+      {
+        id: 'red_button',
+        title: 'Red Top Button',
+        subtitle: 'Button 3',
+        controlType: 'button',
+        anchor: { x: 39.5, y: 14.5 },
+        rail: 'left',
+        order: 1,
+        slots: [{ label: 'Press', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' }]
+      },
+      {
+        id: 'thumb_ministick',
+        title: 'Analog Thumb Ministick',
+        subtitle: 'RotX / RotY / Push B30',
+        controlType: 'axis',
+        anchor: { x: 32.5, y: 24.5 },
+        rail: 'left',
+        order: 2,
+        slots: [
+          { label: 'Ministick Push', shortTag: 'B30', matchKeys: ['button30'], primaryCode: 'button30' },
+          { label: 'Ministick X', shortTag: 'RX', matchKeys: ['rotx'], primaryCode: 'rotx' },
+          { label: 'Ministick Y', shortTag: 'RY', matchKeys: ['roty'], primaryCode: 'roty' }
+        ]
+      },
+      {
+        id: 'flip_trigger',
+        title: 'Flip Trigger Guard',
+        subtitle: 'Buttons 6–7',
+        controlType: 'trigger',
+        anchor: { x: 25.0, y: 34.5 },
+        rail: 'left',
+        order: 3,
+        slots: [
+          { label: 'Flip Up / Stage 1', shortTag: 'B6', matchKeys: ['button6'], primaryCode: 'button6' },
+          { label: 'Flip Down / Stage 2', shortTag: 'B7', matchKeys: ['button7'], primaryCode: 'button7' }
+        ]
+      },
+      {
+        id: 'dual_stage_trigger',
+        title: 'Dual-Stage Main Trigger',
+        subtitle: 'Buttons 1 & 5',
+        controlType: 'trigger',
+        anchor: { x: 37.5, y: 39.5 },
+        rail: 'left',
+        order: 4,
+        slots: [
+          { label: 'Stage 1 Pull', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+          { label: 'Stage 2 Full Pull', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' }
+        ]
+      },
+      {
+        id: 'side_thumb_hat',
+        title: 'Side 4-Way Thumb Hat',
+        subtitle: 'Buttons 25–29',
+        controlType: 'hat4',
+        anchor: { x: 43.5, y: 47.5 },
+        rail: 'left',
+        order: 5,
+        slots: [
+          { label: 'Up', shortTag: 'B26', matchKeys: ['button26'], primaryCode: 'button26' },
+          { label: 'Right', shortTag: 'B27', matchKeys: ['button27'], primaryCode: 'button27' },
+          { label: 'Down', shortTag: 'B28', matchKeys: ['button28'], primaryCode: 'button28' },
+          { label: 'Left', shortTag: 'B29', matchKeys: ['button29'], primaryCode: 'button29' },
+          { label: 'Center Push', shortTag: 'B25', matchKeys: ['button25'], primaryCode: 'button25' }
+        ]
+      },
+      {
+        id: 'brake_lever',
+        title: 'Analog Brake Lever',
+        subtitle: 'Slider1 / Switch B31',
+        controlType: 'trigger',
+        anchor: { x: 40.5, y: 61.0 },
+        rail: 'left',
+        order: 6,
+        slots: [
+          { label: 'Brake Digital Switch', shortTag: 'B31', matchKeys: ['button31'], primaryCode: 'button31' },
+          { label: 'Brake Analog Axis', shortTag: 'SL1', matchKeys: ['slider1'], primaryCode: 'slider1' }
+        ]
+      },
+      {
+        id: 'pinky_button',
+        title: 'Pinky Button',
+        subtitle: 'Button 2',
+        controlType: 'button',
+        anchor: { x: 43.0, y: 71.5 },
+        rail: 'left',
+        order: 7,
+        slots: [{ label: 'Press', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' }]
+      },
+      {
+        id: 'top_2way_hat',
+        title: 'Top Index 2-Way Switch',
+        subtitle: 'Buttons 18–20',
+        controlType: 'toggle',
+        anchor: { x: 47.0, y: 5.5 },
+        rail: 'right',
+        order: 1,
+        slots: [
+          { label: 'Up', shortTag: 'B19', matchKeys: ['button19'], primaryCode: 'button19' },
+          { label: 'Down', shortTag: 'B20', matchKeys: ['button20'], primaryCode: 'button20' },
+          { label: 'Center Push', shortTag: 'B18', matchKeys: ['button18'], primaryCode: 'button18' }
+        ]
+      },
+      {
+        id: 'top_4way_hat',
+        title: 'Top 4-Way Castle Hat',
+        subtitle: 'Buttons 13–17',
+        controlType: 'hat4',
+        anchor: { x: 50.0, y: 11.5 },
+        rail: 'right',
+        order: 2,
+        slots: [
+          { label: 'Up', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' },
+          { label: 'Right', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' },
+          { label: 'Down', shortTag: 'B16', matchKeys: ['button16'], primaryCode: 'button16' },
+          { label: 'Left', shortTag: 'B17', matchKeys: ['button17'], primaryCode: 'button17' },
+          { label: 'Center Push', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' }
+        ]
+      },
+      {
+        id: 'black_button',
+        title: 'Face Button (Black)',
+        subtitle: 'Button 4',
+        controlType: 'button',
+        anchor: { x: 52.0, y: 21.5 },
+        rail: 'right',
+        order: 3,
+        slots: [{ label: 'Press', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' }]
+      },
+      {
+        id: 'bottom_4way_hat',
+        title: 'Center 4-Way Hat',
+        subtitle: 'Buttons 8–12',
+        controlType: 'hat4',
+        anchor: { x: 44.0, y: 24.5 },
+        rail: 'right',
+        order: 4,
+        slots: [
+          { label: 'Up', shortTag: 'B9', matchKeys: ['button9'], primaryCode: 'button9' },
+          { label: 'Right', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' },
+          { label: 'Down', shortTag: 'B11', matchKeys: ['button11'], primaryCode: 'button11' },
+          { label: 'Left', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' },
+          { label: 'Center Push', shortTag: 'B8', matchKeys: ['button8'], primaryCode: 'button8' }
+        ]
+      },
+      {
+        id: 'scroll_wheel',
+        title: 'Thumb Scroll Wheel',
+        subtitle: 'Buttons 21–24',
+        controlType: 'encoder',
+        anchor: { x: 52.5, y: 31.5 },
+        rail: 'right',
+        order: 5,
+        slots: [
+          { label: 'Scroll Up', shortTag: 'B24', matchKeys: ['button24'], primaryCode: 'button24' },
+          { label: 'Scroll Down', shortTag: 'B23', matchKeys: ['button23'], primaryCode: 'button23' },
+          { label: 'Push Stage 1', shortTag: 'B21', matchKeys: ['button21'], primaryCode: 'button21' },
+          { label: 'Push Stage 2', shortTag: 'B22', matchKeys: ['button22'], primaryCode: 'button22' }
+        ]
+      },
+      {
+        id: 'gimbal_axes',
+        title: 'Main Gimbal Axes',
+        subtitle: 'X / Y / Twist Z',
+        controlType: 'axis',
+        anchor: { x: 63.0, y: 90.0 },
+        rail: 'right',
+        order: 6,
+        slots: [
+          { label: 'X Axis (Yaw / Roll / Lat)', shortTag: 'X', matchKeys: ['x', 'roll', 'yaw'], primaryCode: 'x' },
+          { label: 'Y Axis (Pitch / Fwd)', shortTag: 'Y', matchKeys: ['y', 'pitch'], primaryCode: 'y' },
+          { label: 'Z Twist (Roll / Yaw / Vert)', shortTag: 'RZ', matchKeys: ['rotz', 'z'], primaryCode: 'rotz' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'virpil-alpha-left',
+    name: 'VIRPIL Constellation ALPHA (Left)',
+    shortName: 'VIRPIL ALPHA Left',
+    manufacturer: 'VIRPIL Controls',
+    category: 'flight-stick',
+    hardwareFamily: 'virpil-constellation-alpha',
+    handedness: 'left',
+    defaultProductName: 'LEFT VPC Stick WarBRD {83EB3344-0000-0000-0000-504944564944}',
+    description: 'Left-hand VIRPIL Constellation ALPHA / ALPHA Prime grip sharing the identical 31-button + 6-axis DirectInput architecture as the Right grip for HOSAS 6DOF flight.',
+    imageUrl: '/images/hardware/virpil-alpha-left.png',
+    imageAspectRatio: '34 / 43',
+    vidPids: [
+      { vid: '3344', pid: '83eb' },
+      { vid: '3344', pid: '80cb' },
+      { vid: '3344', pid: 'c0cb' },
+      { vid: '3344', pid: '83f3' },
+      { vid: '3344', pid: '838f' },
+      { vid: '03eb', pid: '2046' }
+    ],
+    namePatterns: [
+      /left.*vpc.*(alpha|stick|warbrd|mt-?50)/i,
+      /(virpil|vpc).*alpha.*(left|\bl\b)/i,
+      /constellation.*alpha.*(left|\bl\b)/i
+    ],
+    controls: [
+      {
+        id: 'top_2way_hat',
+        title: 'Top Index 2-Way Switch',
+        subtitle: 'Buttons 18–20',
+        controlType: 'toggle',
+        anchor: { x: 53.0, y: 5.5 },
+        rail: 'left',
+        order: 1,
+        slots: [
+          { label: 'Up', shortTag: 'B19', matchKeys: ['button19'], primaryCode: 'button19' },
+          { label: 'Down', shortTag: 'B20', matchKeys: ['button20'], primaryCode: 'button20' },
+          { label: 'Center Push', shortTag: 'B18', matchKeys: ['button18'], primaryCode: 'button18' }
+        ]
+      },
+      {
+        id: 'top_4way_hat',
+        title: 'Top 4-Way Castle Hat',
+        subtitle: 'Buttons 13–17',
+        controlType: 'hat4',
+        anchor: { x: 50.0, y: 11.5 },
+        rail: 'left',
+        order: 2,
+        slots: [
+          { label: 'Up', shortTag: 'B14', matchKeys: ['button14'], primaryCode: 'button14' },
+          { label: 'Right', shortTag: 'B15', matchKeys: ['button15'], primaryCode: 'button15' },
+          { label: 'Down', shortTag: 'B16', matchKeys: ['button16'], primaryCode: 'button16' },
+          { label: 'Left', shortTag: 'B17', matchKeys: ['button17'], primaryCode: 'button17' },
+          { label: 'Center Push', shortTag: 'B13', matchKeys: ['button13'], primaryCode: 'button13' }
+        ]
+      },
+      {
+        id: 'black_button',
+        title: 'Face Button (Black)',
+        subtitle: 'Button 4',
+        controlType: 'button',
+        anchor: { x: 48.0, y: 21.5 },
+        rail: 'left',
+        order: 3,
+        slots: [{ label: 'Press', shortTag: 'B4', matchKeys: ['button4'], primaryCode: 'button4' }]
+      },
+      {
+        id: 'bottom_4way_hat',
+        title: 'Center 4-Way Hat',
+        subtitle: 'Buttons 8–12',
+        controlType: 'hat4',
+        anchor: { x: 56.0, y: 24.5 },
+        rail: 'left',
+        order: 4,
+        slots: [
+          { label: 'Up', shortTag: 'B9', matchKeys: ['button9'], primaryCode: 'button9' },
+          { label: 'Right', shortTag: 'B10', matchKeys: ['button10'], primaryCode: 'button10' },
+          { label: 'Down', shortTag: 'B11', matchKeys: ['button11'], primaryCode: 'button11' },
+          { label: 'Left', shortTag: 'B12', matchKeys: ['button12'], primaryCode: 'button12' },
+          { label: 'Center Push', shortTag: 'B8', matchKeys: ['button8'], primaryCode: 'button8' }
+        ]
+      },
+      {
+        id: 'scroll_wheel',
+        title: 'Thumb Scroll Wheel',
+        subtitle: 'Buttons 21–24',
+        controlType: 'encoder',
+        anchor: { x: 47.5, y: 31.5 },
+        rail: 'left',
+        order: 5,
+        slots: [
+          { label: 'Scroll Up', shortTag: 'B24', matchKeys: ['button24'], primaryCode: 'button24' },
+          { label: 'Scroll Down', shortTag: 'B23', matchKeys: ['button23'], primaryCode: 'button23' },
+          { label: 'Push Stage 1', shortTag: 'B21', matchKeys: ['button21'], primaryCode: 'button21' },
+          { label: 'Push Stage 2', shortTag: 'B22', matchKeys: ['button22'], primaryCode: 'button22' }
+        ]
+      },
+      {
+        id: 'gimbal_axes',
+        title: 'Main Gimbal Axes',
+        subtitle: 'X / Y / Twist Z',
+        controlType: 'axis',
+        anchor: { x: 37.0, y: 90.0 },
+        rail: 'left',
+        order: 6,
+        slots: [
+          { label: 'X Axis (Strafe Lateral / Yaw)', shortTag: 'X', matchKeys: ['x', 'roll', 'yaw'], primaryCode: 'x' },
+          { label: 'Y Axis (Strafe Fwd/Back / Pitch)', shortTag: 'Y', matchKeys: ['y', 'pitch'], primaryCode: 'y' },
+          { label: 'Z Twist (Strafe Vertical / Roll)', shortTag: 'RZ', matchKeys: ['rotz', 'z'], primaryCode: 'rotz' }
+        ]
+      },
+      {
+        id: 'red_button',
+        title: 'Red Top Button',
+        subtitle: 'Button 3',
+        controlType: 'button',
+        anchor: { x: 60.5, y: 14.5 },
+        rail: 'right',
+        order: 1,
+        slots: [{ label: 'Press', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' }]
+      },
+      {
+        id: 'thumb_ministick',
+        title: 'Analog Thumb Ministick',
+        subtitle: 'RotX / RotY / Push B30',
+        controlType: 'axis',
+        anchor: { x: 67.5, y: 24.5 },
+        rail: 'right',
+        order: 2,
+        slots: [
+          { label: 'Ministick Push', shortTag: 'B30', matchKeys: ['button30'], primaryCode: 'button30' },
+          { label: 'Ministick X', shortTag: 'RX', matchKeys: ['rotx'], primaryCode: 'rotx' },
+          { label: 'Ministick Y', shortTag: 'RY', matchKeys: ['roty'], primaryCode: 'roty' }
+        ]
+      },
+      {
+        id: 'flip_trigger',
+        title: 'Flip Trigger Guard',
+        subtitle: 'Buttons 6–7',
+        controlType: 'trigger',
+        anchor: { x: 75.0, y: 34.5 },
+        rail: 'right',
+        order: 3,
+        slots: [
+          { label: 'Flip Up / Stage 1', shortTag: 'B6', matchKeys: ['button6'], primaryCode: 'button6' },
+          { label: 'Flip Down / Stage 2', shortTag: 'B7', matchKeys: ['button7'], primaryCode: 'button7' }
+        ]
+      },
+      {
+        id: 'dual_stage_trigger',
+        title: 'Dual-Stage Main Trigger',
+        subtitle: 'Buttons 1 & 5',
+        controlType: 'trigger',
+        anchor: { x: 62.5, y: 39.5 },
+        rail: 'right',
+        order: 4,
+        slots: [
+          { label: 'Stage 1 Pull', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
+          { label: 'Stage 2 Full Pull', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' }
+        ]
+      },
+      {
+        id: 'side_thumb_hat',
+        title: 'Side 4-Way Thumb Hat',
+        subtitle: 'Buttons 25–29',
+        controlType: 'hat4',
+        anchor: { x: 56.5, y: 47.5 },
+        rail: 'right',
+        order: 5,
+        slots: [
+          { label: 'Up', shortTag: 'B26', matchKeys: ['button26'], primaryCode: 'button26' },
+          { label: 'Right', shortTag: 'B27', matchKeys: ['button27'], primaryCode: 'button27' },
+          { label: 'Down', shortTag: 'B28', matchKeys: ['button28'], primaryCode: 'button28' },
+          { label: 'Left', shortTag: 'B29', matchKeys: ['button29'], primaryCode: 'button29' },
+          { label: 'Center Push', shortTag: 'B25', matchKeys: ['button25'], primaryCode: 'button25' }
+        ]
+      },
+      {
+        id: 'brake_lever',
+        title: 'Analog Brake Lever',
+        subtitle: 'Slider1 / Switch B31',
+        controlType: 'trigger',
+        anchor: { x: 59.5, y: 61.0 },
+        rail: 'right',
+        order: 6,
+        slots: [
+          { label: 'Brake Digital Switch', shortTag: 'B31', matchKeys: ['button31'], primaryCode: 'button31' },
+          { label: 'Brake Analog Axis', shortTag: 'SL1', matchKeys: ['slider1'], primaryCode: 'slider1' }
+        ]
+      },
+      {
+        id: 'pinky_button',
+        title: 'Pinky Button',
+        subtitle: 'Button 2',
+        controlType: 'button',
+        anchor: { x: 57.0, y: 71.5 },
+        rail: 'right',
+        order: 7,
+        slots: [{ label: 'Press', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' }]
       }
     ]
   }

@@ -98,6 +98,49 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_movement', action: 'v_ifcs_toggle_esp', key: 'button29', activationMode: 'press' }
 ];
 
+const VIRPIL_ALPHA_SHARED_COMBAT_SPECS: RawActionSpec[] = [
+  // Dual-Stage Main Trigger & Flip Trigger
+  { map: 'spaceship_weapons', action: 'v_attack_group1', key: 'button1', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_attack_group2', key: 'button5', activationMode: 'press' },
+  { map: 'seat_general', action: 'v_toggle_missile_mode', key: 'button6', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_toggle_launch_missile', key: 'button7', activationMode: 'press' },
+  // Grip Face & Pinky Buttons
+  { map: 'spaceship_movement', action: 'v_master_mode_cycle', key: 'button3', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_weapon_gimbals_state_toggle', key: 'button4', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_weapon_staggered_fire_toggle', key: 'button2', activationMode: 'press' },
+  // Analog Thumb Ministick: Cockpit Freelook
+  { map: 'spaceship_view', action: 'v_view_yaw', key: 'rotx' },
+  { map: 'spaceship_view', action: 'v_view_pitch', key: 'roty' },
+  { map: 'spaceship_view', action: 'v_view_freelook_mode', key: 'button30', activationMode: 'hold' },
+  // Top 4-Way Castle Hat (B13–B17): Targeting
+  { map: 'spaceship_targeting_advanced', action: 'v_target_under_reticle', key: 'button14', activationMode: 'press' },
+  { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_hostile_fwd', key: 'button15', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_target_unlock', key: 'button16', activationMode: 'press' },
+  { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_all_fwd', key: 'button17', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_target_lock_selected', key: 'button13', activationMode: 'press' },
+  // Center 4-Way Hat (B8–B12): Shield Distribution + Push Reset
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_forward', key: 'button9', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_right', key: 'button10', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_back', key: 'button11', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_raise_level_left', key: 'button12', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_shield_reset_level', key: 'button8', activationMode: 'press' },
+  // Side 4-Way Thumb Hat (B25–B29): Countermeasures
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch', key: 'button26', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_burst_increase', key: 'button27', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_noise_launch', key: 'button28', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_burst_decrease', key: 'button29', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch_panic', key: 'button25', activationMode: 'press' },
+  // Top 2-Way Switch (B18–B20) & Scroll Wheel (B21–B24): Power Assignments & Combat HUD
+  { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', key: 'button19', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', key: 'button20', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_engineering_assignment_reset', key: 'button18', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_increase_max_missiles', key: 'button24', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', key: 'button23', activationMode: 'press' },
+  { map: 'spaceship_movement', action: 'v_flight_advanced_hud_toggle', key: 'button21', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_look_ahead_enable', key: 'button22', activationMode: 'press' },
+  { map: 'spaceship_movement', action: 'v_ifcs_toggle_esp', key: 'button31', activationMode: 'press' }
+];
+
 const T16000M_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   // Grip Trigger & Top Buttons (B1–B4)
   { map: 'spaceship_weapons', action: 'v_attack_group1', key: 'button1', activationMode: 'press' },
@@ -914,6 +957,162 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       'Pairs cleanly with the X56 Stick, VKB Gladiator EVO, or Warthog Stick. Lock the dual throttle levers together for unified X-axis longitudinal strafe.',
     createdAt: STARTER_TIMESTAMP,
     updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 15. VIRPIL Constellation ALPHA — Primary Flight & Combat (3-Axis)
+  {
+    id: 'starter-virpil-alpha-flight-3axis',
+    schemaVersion: 1,
+    name: 'VIRPIL Constellation ALPHA — Primary Flight & Combat (3-Axis)',
+    description:
+      'Complete 3-axis combat stick role (Pitch Y, Yaw X, Roll Twist Z) for VIRPIL Constellation ALPHA / ALPHA Prime (Right or Left grip) with dual-stage + flip triggers, targeting, shield distribution, countermeasures, power assignments, and analog ministick freelook.',
+    role: 'flight-primary',
+    hardwareFamily: 'virpil-constellation-alpha',
+    preferredVariantId: 'virpil-alpha-right',
+    compatibleVariantIds: ['virpil-alpha-right', 'virpil-alpha-left'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'RIGHT VPC Stick WarBRD {43EB3344-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_move_pitch: false,
+        flight_move_yaw: false,
+        flight_move_roll: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      { map: 'spaceship_movement', action: 'v_pitch', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_yaw', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_roll', key: 'rotz' },
+      ...VIRPIL_ALPHA_SHARED_COMBAT_SPECS
+    ]),
+    notes:
+      'Modern VIRPIL 3344 firmware DirectInput numbering (identical across Constellation ALPHA Right & Left grips). Zero conflicts with 6DOF throttle modules.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 16. VIRPIL Constellation ALPHA — Pedals-Paired Flight & Combat
+  {
+    id: 'starter-virpil-alpha-flight-pedals',
+    schemaVersion: 1,
+    name: 'VIRPIL Constellation ALPHA — Pedals-Paired Flight & Combat',
+    description:
+      'VIRPIL Constellation ALPHA combat stick role mapped to Pitch (Y) and Roll (X) with Twist free so dedicated rudder pedals cleanly own Yaw without axis overlap.',
+    role: 'flight-primary-pedals',
+    hardwareFamily: 'virpil-constellation-alpha',
+    preferredVariantId: 'virpil-alpha-right',
+    compatibleVariantIds: ['virpil-alpha-right', 'virpil-alpha-left'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'RIGHT VPC Stick WarBRD {43EB3344-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_move_pitch: false,
+        flight_move_roll: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      { map: 'spaceship_movement', action: 'v_pitch', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_roll', key: 'x' },
+      ...VIRPIL_ALPHA_SHARED_COMBAT_SPECS
+    ]),
+    notes: 'Pair with Saitek Rudder Pedals (Yaw) or any rudder pedal module.',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
+  },
+
+  // 17. VIRPIL Constellation ALPHA — 6DOF Strafe & Systems
+  {
+    id: 'starter-virpil-alpha-6dof',
+    schemaVersion: 1,
+    name: 'VIRPIL Constellation ALPHA — 6DOF Strafe & Systems',
+    description:
+      '6DOF HOSAS off-hand role for VIRPIL Constellation ALPHA (Left or Right, upright or with Z-Extension): longitudinal/lateral/vertical strafe, trigger boost, metal brake lever Spacebrake, scroll-wheel speed limiter, decoupled, cruise, quantum, scanning, landing, and power controls.',
+    role: 'throttle-6dof',
+    hardwareFamily: 'virpil-constellation-alpha',
+    preferredVariantId: 'virpil-alpha-left',
+    compatibleVariantIds: ['virpil-alpha-left', 'virpil-alpha-right'],
+    source: 'verified-starter',
+    status: 'complete',
+    author: 'SCBind Verified Starter',
+    targetGameBranch: GAME_METADATA.gameBranch,
+    requiresExternalSoftware: 'none',
+    deviceOptions: {
+      type: 'joystick',
+      instance: 1,
+      productName: 'LEFT VPC Stick WarBRD {83EB3344-0000-0000-0000-504944564944}',
+      inversions: {
+        flight_strafe_longitudinal: false,
+        flight_strafe_lateral: false,
+        flight_strafe_vertical: false
+      }
+    },
+    actionMaps: buildActionMapsFromSpecs([
+      // 6DOF Gimbal Strafe
+      { map: 'spaceship_movement', action: 'v_strafe_longitudinal', key: 'y' },
+      { map: 'spaceship_movement', action: 'v_strafe_lateral', key: 'x' },
+      { map: 'spaceship_movement', action: 'v_strafe_vertical', key: 'rotz' },
+      // Main Trigger (Boost) & Metal Brake Lever (Spacebrake)
+      { map: 'spaceship_movement', action: 'v_afterburner', key: 'button1', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_space_brake', key: 'button31', activationMode: 'press' },
+      // Scroll Wheel (Speed Limiter Step + Toggle)
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_increment', key: 'button24', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_decrement', key: 'button23', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_toggle', key: 'button21', activationMode: 'press' },
+      // Grip Face & Pinky Buttons
+      { map: 'spaceship_movement', action: 'v_ifcs_vector_decoupling_toggle', key: 'button3', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'button4', activationMode: 'press' },
+      { map: 'spaceship_radar', action: 'v_invoke_ping', key: 'button2', activationMode: 'hold' },
+      // Top 4-Way Castle Hat (B13–B17): Landing, VTOL, ATC, Doors, Autoland
+      { map: 'spaceship_movement', action: 'v_toggle_landing_system', key: 'button14', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_vtol_toggle', key: 'button15', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_atc_request', key: 'button16', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_all_doors', key: 'button17', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_autoland', key: 'button13', activationMode: 'delayed_press' },
+      // Center 4-Way Hat (B8–B12): Quantum, Master Mode, Scanning & Lights
+      { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button9', activationMode: 'delayed_press' },
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button10', activationMode: 'delayed_press' },
+      { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button11', activationMode: 'press' },
+      { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button12', activationMode: 'hold' },
+      { map: 'lights_controller', action: 'v_lights', key: 'button8', activationMode: 'press' },
+      // Side 4-Way Thumb Hat (B25–B29): Flight Ready & Power Subsystems
+      { map: 'spaceship_general', action: 'v_flightready', key: 'button26', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle', key: 'button27', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_weapons', key: 'button28', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_shields', key: 'button29', activationMode: 'press' },
+      { map: 'spaceship_power', action: 'v_power_toggle_thrusters', key: 'button25', activationMode: 'press' },
+      // Top 2-Way Switch (B18–B20): Acceleration Limiter & G-Safe
+      { map: 'spaceship_movement', action: 'v_accel_range_increment', key: 'button19', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_accel_range_decrement', key: 'button20', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_toggle_gforce_safety', key: 'button18', activationMode: 'press' }
+    ]),
+    axisAdaptations: [
+      {
+        id: 'virpil-z-ext-invert-vertical',
+        label: 'Z-Extension / Angled Vertical Strafe Ergonomics',
+        description:
+          'Inverts Twist Z vertical strafe so rotating a Z-Extension grip upward climbs and rotating downward descends.',
+        applicableVariants: ['virpil-alpha-left', 'virpil-alpha-right'],
+        inversionOverrides: {
+          flight_strafe_vertical: true
+        }
+      }
+    ],
+    notes:
+      'Spaceship 6DOF off-hand layout featuring Spacebrake on the metal Brake Lever (button31) and Speed Limiter on the Thumb Scroll Wheel (button23/24).',
+    createdAt: STARTER_TIMESTAMP,
+    updatedAt: STARTER_TIMESTAMP
   }
 ];
 
@@ -1013,6 +1212,34 @@ export const QUICK_RIG_RECIPES: QuickRigRecipe[] = [
     slots: [
       { slotInstance: 1, moduleId: 'starter-x56-stick-flight-3axis', targetVariantId: 'x56-stick' },
       { slotInstance: 2, moduleId: 'starter-x56-throttle-6dof', targetVariantId: 'x56-throttle' }
+    ]
+  },
+  {
+    id: 'recipe-dual-virpil-alpha-hosas',
+    name: 'Dual VIRPIL Constellation ALPHA (6DOF HOSAS)',
+    tagline: 'Flagship twin-ALPHA 6DOF space-sim rig',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-virpil-alpha-flight-3axis', targetVariantId: 'virpil-alpha-right' },
+      { slotInstance: 2, moduleId: 'starter-virpil-alpha-6dof', targetVariantId: 'virpil-alpha-left' }
+    ]
+  },
+  {
+    id: 'recipe-virpil-alpha-twcs-hotas',
+    name: 'VIRPIL ALPHA + Thrustmaster TWCS Throttle',
+    tagline: 'Cross-brand VIRPIL combat stick + TWCS 6DOF throttle',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-virpil-alpha-flight-3axis', targetVariantId: 'virpil-alpha-right' },
+      { slotInstance: 2, moduleId: 'starter-twcs-throttle-6dof', targetVariantId: 'twcs-throttle' }
+    ]
+  },
+  {
+    id: 'recipe-virpil-alpha-warthog-pedals',
+    name: 'VIRPIL ALPHA + Warthog Throttle + Pedals',
+    tagline: '3-brand enthusiast HOTASAS cockpit',
+    slots: [
+      { slotInstance: 1, moduleId: 'starter-virpil-alpha-flight-pedals', targetVariantId: 'virpil-alpha-right' },
+      { slotInstance: 2, moduleId: 'starter-warthog-throttle-6dof', targetVariantId: 'warthog-throttle' },
+      { slotInstance: 3, moduleId: 'starter-saitek-pedals-yaw', targetVariantId: 'saitek-rudder-pedals' }
     ]
   }
 ];

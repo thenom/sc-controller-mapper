@@ -487,5 +487,18 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await page.getByTestId('open-visual-map-js2').click();
     await expect(page.locator('img[src="/images/hardware/t16000m-fcs.png"]')).toBeVisible();
     await page.keyboard.press('Escape');
+
+    // 10. Test Dual VIRPIL Constellation ALPHA HOSAS recipe & Right/Left Visual Binding Maps
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-dual-virpil-alpha-hosas').click();
+    await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.getByTestId('open-visual-map-js1')).toContainText('VIRPIL ALPHA Right');
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('VIRPIL ALPHA Left');
+    await page.getByTestId('open-visual-map-js1').click();
+    await expect(page.locator('img[src="/images/hardware/virpil-alpha-right.png"]')).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 });

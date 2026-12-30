@@ -42,7 +42,7 @@ This document tracks optional items, future stage milestones, and deferred confi
   - Migrate custom cockpit sci-fi colors (`#00f0ff`, `#ffb700`, `#0b111e`) and fonts into CSS `@theme` tokens.
   - Verify zero visual regressions across all cockpit HUD themes and modals.
 - [ ] **Visual Binding Chart — Additional Hardware Templates**:
-  - Extend `apps/web/src/data/joystickLayouts.ts` and `apps/web/public/images/hardware/` beyond the current 10 templates (VKB Gladiator NXT EVO R/L/Omni, Warthog Stick & Throttle, T.16000M FCS & TWCS Throttle, Logitech/Saitek X56 Rhino Stick & Dual Throttle, Saitek Pedals) to add VIRPIL Constellation Alpha / Alpha Prime, VKB STECS Throttle, WinWing Orion2, and Logitech X52 / X52 Pro.
+  - Extend `apps/web/src/data/joystickLayouts.ts` and `apps/web/public/images/hardware/` beyond the current 12 templates (VKB Gladiator NXT EVO R/L/Omni, VIRPIL Constellation ALPHA Right & Left, Warthog Stick & Throttle, T.16000M FCS & TWCS Throttle, Logitech/Saitek X56 Rhino Stick & Dual Throttle, Saitek Pedals) to add VIRPIL MongoosT-50CM3 Throttle, VKB STECS Throttle, WinWing Orion2, and Logitech X52 / X52 Pro.
 - [ ] **Community Controller Module Registry (Day-2)**:
   - Plug a shared community provider into `ModuleCatalogProvider` (`apps/web/src/utils/moduleCatalogProvider.ts`)—either a Git/PR-backed static community catalog validated by GitHub Actions CI or a Cloudflare D1 + Discord/GitHub OAuth backend—enforcing the exact same `ModuleValidator` Completeness Gate (≥80% role coverage + core essentials, 100% live catalog & DirectInput validity, 0 Fatal conflicts; no incomplete drafts published).
 

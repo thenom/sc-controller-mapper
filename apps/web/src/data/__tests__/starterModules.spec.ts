@@ -19,7 +19,7 @@ import { evaluateModuleCompleteness } from '../../utils/moduleCatalogProvider';
 
 describe('Verified Starter Controller Modules', () => {
   it('every starter module passes the strict Completeness Gate (>=80%, 100% catalog & hardware valid, 0 Fatal, 0 Obsolete)', () => {
-    expect(STARTER_CONTROLLER_MODULES.length).toBeGreaterThanOrEqual(14);
+    expect(STARTER_CONTROLLER_MODULES.length).toBeGreaterThanOrEqual(17);
 
     for (const mod of STARTER_CONTROLLER_MODULES) {
       const validation = evaluateModuleCompleteness(mod);

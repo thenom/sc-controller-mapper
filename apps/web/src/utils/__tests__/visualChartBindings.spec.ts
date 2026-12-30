@@ -12,13 +12,15 @@ import {
 } from '../visualChartBindings';
 
 describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
-  it('registers all 10 visual hardware templates', () => {
+  it('registers all 12 visual hardware templates', () => {
     const ids = JOYSTICK_VISUAL_TEMPLATES.map(t => t.id);
     expect(ids).toEqual(
       expect.arrayContaining([
         'vkb-gladiator-evo-r',
         'vkb-gladiator-evo-l',
         'vkb-gladiator-evo-omni',
+        'virpil-alpha-right',
+        'virpil-alpha-left',
         'warthog-stick',
         'warthog-throttle',
         't16000m-fcs',
@@ -28,10 +30,25 @@ describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
         'saitek-rudder-pedals'
       ])
     );
-    expect(JOYSTICK_VISUAL_TEMPLATES).toHaveLength(10);
+    expect(JOYSTICK_VISUAL_TEMPLATES).toHaveLength(12);
   });
 
-  it('auto-matches T.16000M FCS, TWCS Throttle, and Logitech/Saitek X56 Stick & Throttle', () => {
+  it('auto-matches VIRPIL Constellation ALPHA (Right & Left), T.16000M FCS, TWCS Throttle, and X56 Stick & Throttle', () => {
+    expect(
+      matchDeviceToVisualTemplate({
+        productName: 'RIGHT VPC Stick WarBRD {43EB3344-0000-0000-0000-504944564944}',
+        displayName: 'RIGHT VPC Stick WarBRD',
+        vidPid: { vid: '3344', pid: '43eb' }
+      })?.template.id
+    ).toBe('virpil-alpha-right');
+
+    expect(
+      matchDeviceToVisualTemplate({
+        productName: 'LEFT VPC Stick WarBRD {83EB3344-0000-0000-0000-504944564944}',
+        displayName: 'LEFT VPC Stick WarBRD',
+        vidPid: { vid: '3344', pid: '83eb' }
+      })?.template.id
+    ).toBe('virpil-alpha-left');
     expect(
       matchDeviceToVisualTemplate({
         productName: 'T.16000M {B10A044F-0000-0000-0000-504944564944}',
