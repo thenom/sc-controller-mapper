@@ -421,15 +421,15 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
     await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
 
-    // 3. Cross-module overlaps (Boost, Spacebrake, Missile Cycle, View Cycle across Stick + Throttle + Pedals) default to <addbind> + Warning
+    // 3. Cross-module overlaps (Boost & Spacebrake across Warthog Throttle + Saitek Pedals) default to <addbind> + Warning
     await expect(page.getByTestId('combiner-overlaps-panel')).toBeVisible();
     await expect(page.getByTestId('overlap-row-v_space_brake')).toBeVisible();
-    await expect(page.getByTestId('combiner-warning-count')).toHaveText('4');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('2');
 
-    // 4. Customize profile name + switch Spacebrake overlap to Use js3 Only and confirm warning count drops from 4 -> 3
+    // 4. Customize profile name + switch Spacebrake overlap to Use js3 Only and confirm warning count drops from 2 -> 1
     await page.getByTestId('combiner-profile-name-input').fill('My_Custom_Hybrid_Rig');
     await page.getByTestId('overlap-select-v_space_brake').selectOption('slot:3');
-    await expect(page.getByTestId('combiner-warning-count')).toHaveText('3');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('1');
 
     // 5. Export combined XML directly and verify 3 cross-brand controllers + rewritten jsX_ prefixes
     const downloadPromise = page.waitForEvent('download');
@@ -453,7 +453,7 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await page.getByTestId('tab-rig-combiner').click();
     await expect(page.getByTestId('combiner-profile-name-input')).toHaveValue('My_Custom_Hybrid_Rig');
     await expect(page.getByTestId('overlap-select-v_space_brake')).toHaveValue('slot:3');
-    await expect(page.getByTestId('combiner-warning-count')).toHaveText('3');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('1');
     await page.getByRole('button', { name: /Keybinding Matrix/i }).click();
 
     // 7. Extract js2 (Warthog Throttle, whose Spacebrake was moved to js3) -> Completeness Gate flags Local Draft Only!

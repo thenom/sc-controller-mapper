@@ -95,6 +95,10 @@ describe('Day-1 Verified Starter Controller Modules', () => {
 
       const conflictReport = ConflictResolver.auditDocument(combined, { deviceFilter: 'js' });
       expect(conflictReport.fatalCount, `Fatal conflict in recipe ${recipe.id}`).toBe(0);
+      expect(conflictReport.redundantCount, `Obsolete/redundant binding in recipe ${recipe.id}`).toBe(0);
+      if (recipe.id === 'recipe-vkb-hosas-omni') {
+        expect(conflictReport.warningCount, `Unexpected warning in Dual VKB recipe`).toBe(0);
+      }
 
       const readiness = evaluateRigReadiness(combined);
       expect(readiness.essentialComplete, `Incomplete essentials in recipe ${recipe.id}`).toBe(true);

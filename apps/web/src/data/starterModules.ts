@@ -63,7 +63,7 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_weapons', action: 'v_attack_group2', key: 'button2', activationMode: 'press' },
   // Rapid-Fire Trigger (Up/Down)
   { map: 'spaceship_weapons', action: 'v_weapon_gimbals_state_toggle', key: 'button21', activationMode: 'press' },
-  { map: 'spaceship_weapons', action: 'v_weapon_pip_toggle_lead_lag', key: 'button22', activationMode: 'press' },
+  { map: 'spaceship_weapons', action: 'v_weapon_staggered_fire_toggle', key: 'button22', activationMode: 'press' },
   // Red Button A2, Side Index B1, Pinkie D1
   { map: 'spaceship_missiles', action: 'v_weapon_toggle_launch_missile', key: 'button3', activationMode: 'press' },
   { map: 'spaceship_movement', action: 'v_master_mode_cycle', key: 'button4', activationMode: 'press' },
@@ -79,7 +79,7 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', key: 'button12', activationMode: 'press' },
   { map: 'spaceship_power', action: 'v_engineering_assignment_reset', key: 'button13', activationMode: 'press' },
   { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', key: 'button14', activationMode: 'press' },
-  { map: 'spaceship_missiles', action: 'v_weapon_cycle_missile_fwd', key: 'button15', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_increase_max_missiles', key: 'button15', activationMode: 'press' },
   // Thumb Hat C1: Countermeasures
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch', key: 'button16', activationMode: 'press' },
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_burst_increase', key: 'button17', activationMode: 'press' },
@@ -94,7 +94,7 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_defensive', action: 'v_shield_reset_level', key: 'button30', activationMode: 'press' },
   // Base Buttons F1–F3
   { map: 'spaceship_movement', action: 'v_flight_advanced_hud_toggle', key: 'button27', activationMode: 'press' },
-  { map: 'spaceship_view', action: 'v_view_cycle_fwd', key: 'button28', activationMode: 'press' },
+  { map: 'spaceship_targeting', action: 'v_look_ahead_enable', key: 'button28', activationMode: 'press' },
   { map: 'spaceship_movement', action: 'v_ifcs_toggle_esp', key: 'button29', activationMode: 'press' }
 ];
 
@@ -235,7 +235,7 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       { map: 'seat_general', action: 'v_toggle_all_doors', key: 'button9', activationMode: 'press' },
       { map: 'spaceship_movement', action: 'v_autoland', key: 'button10', activationMode: 'delayed_press' },
       // Hat A4: Operator Modes & Scanning
-      { map: 'seat_general', action: 'v_toggle_quantum_mode', key: 'button11', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button11', activationMode: 'delayed_press' },
       { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button12', activationMode: 'press' },
       { map: 'spaceship_radar', action: 'v_invoke_ping', key: 'button13', activationMode: 'hold' },
       { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button14', activationMode: 'hold' },
@@ -405,11 +405,11 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       { map: 'spaceship_power', action: 'v_power_toggle_weapons', key: 'button24', activationMode: 'press' },
       { map: 'spaceship_power', action: 'v_power_toggle_shields', key: 'button25', activationMode: 'press' },
       { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button26', activationMode: 'delayed_press' },
-      // Coolie Hat (POV Hat 1): View, Cruise, Quantum Mode
+      // Coolie Hat (POV Hat 1): View, Cruise, Master Mode NAV
       { map: 'spaceship_view', action: 'v_view_cycle_fwd', key: 'hat1_up', activationMode: 'press' },
       { map: 'spaceship_view', action: 'v_view_freelook_mode', key: 'hat1_down', activationMode: 'hold' },
       { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'hat1_left', activationMode: 'press' },
-      { map: 'seat_general', action: 'v_toggle_quantum_mode', key: 'hat1_right', activationMode: 'press' }
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'hat1_right', activationMode: 'delayed_press' }
     ]),
     notes:
       'Pairs seamlessly with either a Warthog Stick or a VKB EVO Right stick. Forward throttle inversion is pre-set for Warthog Z-axis polarity.',

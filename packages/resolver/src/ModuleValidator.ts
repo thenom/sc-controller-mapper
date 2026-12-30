@@ -366,6 +366,9 @@ export function validateControllerModule(
   // Evaluate conflicts on the isolated normalized module
   const moduleDoc = moduleToDocument(module, 1);
   const conflictReport = ConflictResolver.auditDocument(moduleDoc, { deviceFilter: 'js' });
+  const obsoleteConflicts = conflictReport.conflicts.filter(
+    c => c.conflictType === 'deprecated' || c.conflictType === 'obsolete_collision'
+  );
 
   // Evaluate Role Checklist coverage
   const missingCoreItems: string[] = [];
@@ -407,6 +410,12 @@ export function validateControllerModule(
   if (conflictReport.fatalCount > 0) {
     reasons.push(`Contains ${conflictReport.fatalCount} Fatal conflict(s) that must be resolved.`);
   }
+  if (obsoleteConflicts.length > 0) {
+    const names = Array.from(new Set(obsoleteConflicts.map(c => c.deprecatedAction || c.sourceAction)));
+    reasons.push(
+      `Contains ${obsoleteConflicts.length} obsolete/deprecated action(s) (${names.slice(0, 3).join(', ')}).`
+    );
+  }
   if (missingCoreItems.length > 0) {
     reasons.push(`Missing core role essentials: ${missingCoreItems.join(', ')}.`);
   }
@@ -420,6 +429,7 @@ export function validateControllerModule(
     invalidActions.length === 0 &&
     invalidHardwareKeys.length === 0 &&
     conflictReport.fatalCount === 0 &&
+    obsoleteConflicts.length === 0 &&
     missingCoreItems.length === 0 &&
     coveragePercent >= roleDef.minCoveragePercent;
 

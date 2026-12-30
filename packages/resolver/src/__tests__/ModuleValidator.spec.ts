@@ -126,6 +126,17 @@ describe('ModuleValidator (Completeness Gate)', () => {
     expect(res.passed).toBe(false);
     expect(res.status).toBe('draft');
   });
+
+  it('rejects modules containing obsolete/deprecated SC 3.23+ actions', () => {
+    const mod = makeFlightStickModule([
+      ...EIGHT_OF_TEN,
+      ['spaceship_weapons', 'v_weapon_pip_toggle_lead_lag', 'button22']
+    ]);
+    const res = validateControllerModule(mod);
+    expect(res.passed).toBe(false);
+    expect(res.status).toBe('draft');
+    expect(res.reasons.some(r => /obsolete\/deprecated/i.test(r))).toBe(true);
+  });
 });
 
 describe('ConflictResolver Multi-Device <addbind> Warnings & Rig Readiness', () => {
