@@ -11,7 +11,14 @@ export enum ConflictSeverity {
 
 export type MasterFlightMode = 'SCM' | 'NAV' | 'ANY';
 
-export type ConflictType = 'collision' | 'latency' | 'redundancy' | 'deprecated' | 'obsolete_collision';
+export type ConflictType =
+  | 'collision'
+  | 'latency'
+  | 'redundancy'
+  | 'deprecated'
+  | 'obsolete_collision'
+  | 'dual_axis_overlap'
+  | 'multi_device_action';
 
 export interface ConflictDetails {
   severity: ConflictSeverity;

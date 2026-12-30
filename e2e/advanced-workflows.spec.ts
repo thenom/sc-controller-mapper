@@ -406,4 +406,63 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     // App stays responsive and still displays previously loaded valid profile
     await expect(page.getByText('custom_snapshot.json')).toBeVisible();
   });
+
+  test('combines cross-brand controller modules in Rig Combiner, flags <addbind> overlap warnings, loads into workspace, and exports combined XML', async ({ page }) => {
+    // 1. Switch to the Rig Combiner tab
+    await page.getByTestId('tab-rig-combiner').click();
+    await expect(page.getByTestId('rig-combiner-panel')).toBeVisible();
+
+    // 2. Default recipe is VKB EVO Right (Pedals-Paired) + Warthog Throttle + Saitek Pedals (Yaw)
+    await expect(page.getByTestId('combiner-slot-js1')).toBeVisible();
+    await expect(page.getByTestId('combiner-slot-js2')).toBeVisible();
+    await expect(page.getByTestId('combiner-slot-js3')).toBeVisible();
+    await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
+
+    // 3. Cross-module overlaps (Boost, Spacebrake, Missile Cycle, View Cycle across Stick + Throttle + Pedals) default to <addbind> + Warning
+    await expect(page.getByTestId('combiner-overlaps-panel')).toBeVisible();
+    await expect(page.getByTestId('overlap-row-v_space_brake')).toBeVisible();
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('4');
+
+    // 4. Switch Spacebrake overlap to Use js3 Only and confirm warning count drops from 4 -> 3
+    await page.getByTestId('overlap-select-v_space_brake').selectOption('slot:3');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('3');
+
+    // 5. Export combined XML directly and verify 3 cross-brand controllers + rewritten jsX_ prefixes
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('export-combined-xml-btn').click();
+    const download = await downloadPromise;
+    const xmlContent = fs.readFileSync((await download.path())!, 'utf-8');
+    expect(xmlContent).toContain('VKBsim Gladiator EVO R');
+    expect(xmlContent).toContain('Throttle - HOTAS Warthog');
+    expect(xmlContent).toContain('Saitek Pro Flight Rudder Pedals');
+    expect(xmlContent).toContain('input="js1_y"');
+    expect(xmlContent).toContain('input="js2_z"');
+    expect(xmlContent).toContain('input="js3_rotz"');
+
+    // 6. Load combined rig into active Workspace and verify DeviceRack shows all 3 devices
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js1' })).toBeVisible();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js2' })).toBeVisible();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js3' })).toBeVisible();
+
+    // 7. Extract js2 (Warthog Throttle, whose Spacebrake was moved to js3) -> Completeness Gate flags Local Draft Only!
+    await page.getByTestId('extract-module-js2').click();
+    await expect(page.getByTestId('extract-module-modal')).toBeVisible();
+    await expect(page.getByTestId('extract-completeness-gate')).toContainText('Local Draft Only');
+    await expect(page.getByTestId('extract-completeness-gate')).toContainText('Missing core role essentials: Spacebrake');
+    await page.getByTestId('extract-module-name-input').fill('My Draft Warthog Throttle');
+    await page.getByTestId('save-extracted-module-btn').click();
+    await expect(page.getByTestId('extract-module-saved-notice')).toContainText('Local Draft');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // 8. Extract js1 (VKB EVO Right, intact) as Pedals-Paired Flight Stick -> passes >=80% Completeness Gate!
+    await page.getByTestId('extract-module-js1').click();
+    await expect(page.getByTestId('extract-module-modal')).toBeVisible();
+    await page.getByTestId('extract-module-role-select').selectOption('flight-primary-pedals');
+    await expect(page.getByTestId('extract-completeness-gate')).toContainText('Passes — Complete Module');
+    await page.getByTestId('extract-module-name-input').fill('My Extracted VKB EVO Right');
+    await page.getByTestId('save-extracted-module-btn').click();
+    await expect(page.getByTestId('extract-module-saved-notice')).toContainText('Complete Local Module');
+  });
 });

@@ -10,6 +10,7 @@ import {
 import { ExclusionMatrix } from './ExclusionMatrix.js';
 import { TemporalEvaluator } from './TemporalEvaluator.js';
 import { RedundancyEvaluator } from './RedundancyEvaluator.js';
+import { isAnalogAxisHardwareKey } from '@sc-mapping/parser';
 
 /**
  * Intelligent Conflict Detection Engine for Star Citizen
@@ -266,7 +267,77 @@ export class ConflictResolver {
       }
     }
 
-    // 2. Rule R2: Check for Deprecated / Obsolete Actions in current Star Citizen version (3.23+ Master Modes)
+    // 2. Multi-Device Duplicate Action Detection (<rebind> + <addbind> across 2+ joysticks)
+    // Surfaces Severity 1 (Warning) diagnostics for both Dual Analog Axis overlaps (sensor jitter/fighting)
+    // and Multi-Device Digital Action overlaps (helpful when combining controller modules).
+    for (const item of allActions) {
+      const jsInputs = item.action.inputs.filter(
+        inp =>
+          !ConflictResolver.isUnboundPlaceholder(inp) &&
+          (inp.devicePrefix || '').toLowerCase().startsWith('js')
+      );
+      if (jsInputs.length < 2) continue;
+
+      // Group by distinct joystick instance (e.g. js1, js2, js3)
+      const byDevice = new Map<string, BindingInput[]>();
+      for (const inp of jsInputs) {
+        const dev = inp.devicePrefix.toLowerCase();
+        if (!byDevice.has(dev)) byDevice.set(dev, []);
+        byDevice.get(dev)!.push(inp);
+      }
+
+      if (byDevice.size < 2) continue;
+
+      if (filter && filter !== 'all' && !'js'.startsWith(filter) && !filter.startsWith('js')) {
+        continue;
+      }
+
+      const distinctDevices = Array.from(byDevice.keys());
+      if (filter && filter.startsWith('js') && filter.length > 2) {
+        // Specific joystick scope (e.g. 'js1'): only include if that device participates
+        if (!distinctDevices.includes(filter)) continue;
+      }
+
+      const analogDevices = distinctDevices.filter(dev =>
+        byDevice.get(dev)!.some(inp => isAnalogAxisHardwareKey(inp.hardwareKey))
+      );
+
+      const representativeInputs = distinctDevices.map(dev => byDevice.get(dev)![0].input);
+      const sharedDisplay = representativeInputs.join(' + ');
+
+      if (analogDevices.length >= 2) {
+        const analogInputs = analogDevices.map(
+          dev => byDevice.get(dev)!.find(inp => isAnalogAxisHardwareKey(inp.hardwareKey))!.input
+        );
+        report.conflicts.push({
+          severity: ConflictSeverity.Warning,
+          conflictType: 'dual_axis_overlap',
+          sourceContext: item.mapName,
+          sourceAction: item.action.name,
+          targetContext: item.mapName,
+          targetAction: item.action.name,
+          sharedInput: analogInputs.join(' + '),
+          reason: `Dual Analog Axis Overlap: '${item.action.name}' is mapped to continuous analog axes on multiple controllers (${analogInputs.join(' & ')}). Resting sensor noise or drift on one axis can fight or override the other in Star Citizen.`,
+          recommendation: `Keep only one controller's analog axis bound to '${item.action.name}' (remove the duplicate <addbind> in the Binding Editor or pick a single device slot in the Rig Combiner).`
+        });
+        report.warningCount++;
+      } else {
+        report.conflicts.push({
+          severity: ConflictSeverity.Warning,
+          conflictType: 'multi_device_action',
+          sourceContext: item.mapName,
+          sourceAction: item.action.name,
+          targetContext: item.mapName,
+          targetAction: item.action.name,
+          sharedInput: sharedDisplay,
+          reason: `Multi-Device Action Overlap (<addbind>): '${item.action.name}' is mapped across multiple controllers (${representativeInputs.join(' & ')}).`,
+          recommendation: `Valid in Star Citizen if you want redundant controls on multiple devices (e.g. Spacebrake on both throttle and pedals). If unintentional after combining profiles, remove the extra <addbind> or pick one slot in the Rig Combiner.`
+        });
+        report.warningCount++;
+      }
+    }
+
+    // 3. Rule R2: Check for Deprecated / Obsolete Actions in current Star Citizen version (3.23+ Master Modes)
     // Collect (actionName + ':' + input) already covered in obsolete_collision to avoid duplicate diagnostic noise
     const coveredDeprecatedInputs = new Set<string>();
     for (const c of report.conflicts) {

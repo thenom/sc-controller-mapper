@@ -43,6 +43,8 @@ This document tracks optional items, future stage milestones, and deferred confi
   - Verify zero visual regressions across all cockpit HUD themes and modals.
 - [ ] **Visual Binding Chart — Additional Hardware Templates (Day-2+)**:
   - Extend `apps/web/src/data/joystickLayouts.ts` and `apps/web/public/images/hardware/` beyond Day-1 coverage (VKB Gladiator NXT EVO R/L/Omni, Warthog Stick & Throttle, Saitek Pedals) to add VIRPIL Constellation Alpha / Alpha Prime, Thrustmaster T.16000M & TWCS, VKB STECS Throttle, WinWing Orion2, and Logitech X56.
+- [ ] **Community Controller Module Registry (Day-2)**:
+  - Plug a shared community provider into `ModuleCatalogProvider` (`apps/web/src/utils/moduleCatalogProvider.ts`)—either a Git/PR-backed static community catalog validated by GitHub Actions CI or a Cloudflare D1 + Discord/GitHub OAuth backend—enforcing the exact same `ModuleValidator` Completeness Gate (≥80% role coverage + core essentials, 100% live catalog & DirectInput validity, 0 Fatal conflicts; no incomplete drafts published).
 
 ---
 

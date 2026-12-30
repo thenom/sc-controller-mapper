@@ -13,7 +13,8 @@ import {
   Radio,
   ListOrdered,
   Terminal,
-  Map as MapIcon
+  Map as MapIcon,
+  Layers
 } from 'lucide-react';
 import {
   formatDeviceDisplayName,
@@ -42,6 +43,7 @@ interface DeviceRackProps {
   onManualPair?: (browserIndex: number, xmlInstance: number) => void;
   onClearPairing?: (xmlInstance: number) => void;
   onOpenVisualMap?: (xmlInstance: number) => void;
+  onExtractModule?: (xmlInstance: number) => void;
   onOpenHardwareStudio?: () => void;
   onOpenGuide?: (section: GuideSectionId) => void;
 }
@@ -59,6 +61,7 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
   onManualPair,
   onClearPairing,
   onOpenVisualMap,
+  onExtractModule,
   onOpenHardwareStudio,
   onOpenGuide
 }) => {
@@ -316,37 +319,60 @@ export const DeviceRack: React.FC<DeviceRackProps> = ({
                 )}
               </div>
 
-              {/* Visual Hardware Binding Map Button */}
-              {onOpenVisualMap && (
-                <div className="mt-3 pt-2.5 border-t border-[#2d415f]/60 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    draggable={false}
-                    data-testid={`open-visual-map-js${dev.instance}`}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenVisualMap(dev.instance);
-                    }}
-                    className={`w-full px-2.5 py-1.5 rounded text-xs font-mono font-semibold transition-all inline-flex items-center justify-between gap-2 border ${
-                      visualMatch
-                        ? 'bg-[rgba(0,240,255,0.12)] hover:bg-[#00f0ff] text-[#00f0ff] hover:text-black border-[#00f0ff]/45 shadow-[0_0_10px_rgba(0,240,255,0.12)]'
-                        : 'bg-[#090d15] hover:bg-[#162033] text-[#cbd5e1] hover:text-[#00f0ff] border-[#2d415f] hover:border-[#00f0ff]/50'
-                    }`}
-                    title={
-                      visualMatch
-                        ? `Open interactive visual binding chart for ${visualMatch.template.name}`
-                        : 'Open visual binding chart and select a hardware diagram layout'
-                    }
-                  >
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <MapIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">Visual Binding Map</span>
-                    </span>
-                    <span className="text-[10px] opacity-80 shrink-0">
-                      {visualMatch ? visualMatch.template.shortName : 'Choose Layout'}
-                    </span>
-                  </button>
+              {/* Visual Hardware Binding Map & Extract Module Actions */}
+              {(onOpenVisualMap || onExtractModule) && (
+                <div className="mt-3 pt-2.5 border-t border-[#2d415f]/60 space-y-1.5">
+                  {onOpenVisualMap && (
+                    <button
+                      type="button"
+                      draggable={false}
+                      data-testid={`open-visual-map-js${dev.instance}`}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenVisualMap(dev.instance);
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded text-xs font-mono font-semibold transition-all inline-flex items-center justify-between gap-2 border ${
+                        visualMatch
+                          ? 'bg-[rgba(0,240,255,0.12)] hover:bg-[#00f0ff] text-[#00f0ff] hover:text-black border-[#00f0ff]/45 shadow-[0_0_10px_rgba(0,240,255,0.12)]'
+                          : 'bg-[#090d15] hover:bg-[#162033] text-[#cbd5e1] hover:text-[#00f0ff] border-[#2d415f] hover:border-[#00f0ff]/50'
+                      }`}
+                      title={
+                        visualMatch
+                          ? `Open interactive visual binding chart for ${visualMatch.template.name}`
+                          : 'Open visual binding chart and select a hardware diagram layout'
+                      }
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <MapIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Visual Binding Map</span>
+                      </span>
+                      <span className="text-[10px] opacity-80 shrink-0">
+                        {visualMatch ? visualMatch.template.shortName : 'Choose Layout'}
+                      </span>
+                    </button>
+                  )}
+
+                  {onExtractModule && (
+                    <button
+                      type="button"
+                      draggable={false}
+                      data-testid={`extract-module-js${dev.instance}`}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onExtractModule(dev.instance);
+                      }}
+                      className="w-full px-2.5 py-1 rounded text-[11px] font-mono font-semibold transition-all inline-flex items-center justify-between gap-2 border bg-[#090d15] hover:bg-[#162033] text-[#cbd5e1] hover:text-[#00ff88] border-[#2d415f] hover:border-[#00ff88]/50"
+                      title={`Extract js${dev.instance} into a standalone role module for the Rig Combiner`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <Layers className="w-3.5 h-3.5 shrink-0 text-[#00ff88]" />
+                        <span className="truncate">Extract Role Module</span>
+                      </span>
+                      <span className="text-[10px] opacity-75 shrink-0">js{dev.instance} → js1</span>
+                    </button>
+                  )}
                 </div>
               )}
 

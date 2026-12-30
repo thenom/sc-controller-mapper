@@ -14,7 +14,9 @@ import type {
   JoystickDeviceOption,
   ActionBinding,
   BindingInput,
-  ConflictDetails
+  ConflictDetails,
+  ControllerModule,
+  SavedRigPreset
 } from '@sc-mapping/shared-types';
 import { DeviceRack } from './components/DeviceRack';
 import { ConflictViewer } from './components/ConflictViewer';
@@ -24,6 +26,9 @@ import { HardwareInspector } from './components/HardwareInspector';
 import { HardwareGeneratorModal } from './components/HardwareGeneratorModal';
 import { JoystickVisualMapModal } from './components/JoystickVisualMapModal';
 import { GuideOverlayModal, type GuideSectionId } from './components/GuideOverlayModal';
+import { RigCombiner } from './components/RigCombiner';
+import { ExtractModuleModal } from './components/ExtractModuleModal';
+import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
@@ -60,6 +65,7 @@ import {
   Eye,
   BookOpen,
   Compass,
+  Combine,
   X
 } from 'lucide-react';
 
@@ -135,7 +141,7 @@ export const App: React.FC = () => {
     }
   });
 
-  const [activeTab, setActiveTab] = useState<'matrix' | 'inspector' | 'conflicts'>('matrix');
+  const [activeTab, setActiveTab] = useState<'matrix' | 'inspector' | 'conflicts' | 'combiner'>('matrix');
   const [hardwareMapping, setHardwareMapping] = useState<Map<number, number>>(new Map());
   const [previewRemapped, setPreviewRemapped] = useState<boolean>(false);
   const [manualGamepadPairing, setManualGamepadPairing] = useState<Map<number, number>>(new Map());
@@ -163,6 +169,17 @@ export const App: React.FC = () => {
   // Hardware Generator / Submission Studio Modal State
   const [isHardwareStudioOpen, setIsHardwareStudioOpen] = useState(false);
   const [visualMapDeviceInstance, setVisualMapDeviceInstance] = useState<number | null>(null);
+  const [extractModuleDeviceInstance, setExtractModuleDeviceInstance] = useState<number | null>(null);
+  const [combinerVisualPreview, setCombinerVisualPreview] = useState<{
+    doc: ActionMapsDocument;
+    device: ResolvedJoystickDevice;
+  } | null>(null);
+  const [catalogModules, setCatalogModules] = useState<ControllerModule[]>(() =>
+    defaultModuleCatalogProvider.listModules()
+  );
+  const [savedRigs, setSavedRigs] = useState<SavedRigPreset[]>(() =>
+    defaultModuleCatalogProvider.listSavedRigs()
+  );
   const [isContributorToolsOpen, setIsContributorToolsOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [guideSection, setGuideSection] = useState<GuideSectionId | null>(null);
@@ -180,9 +197,44 @@ export const App: React.FC = () => {
   }, [doc]);
 
   const visualMapDevice = useMemo<ResolvedJoystickDevice | null>(() => {
+    if (combinerVisualPreview) return combinerVisualPreview.device;
     if (visualMapDeviceInstance === null) return null;
     return joystickDevices.find(d => d.instance === visualMapDeviceInstance) ?? null;
-  }, [joystickDevices, visualMapDeviceInstance]);
+  }, [joystickDevices, visualMapDeviceInstance, combinerVisualPreview]);
+
+  const extractModuleDevice = useMemo<ResolvedJoystickDevice | null>(() => {
+    if (extractModuleDeviceInstance === null) return null;
+    return joystickDevices.find(d => d.instance === extractModuleDeviceInstance) ?? null;
+  }, [joystickDevices, extractModuleDeviceInstance]);
+
+  const handleSaveLocalModule = (mod: ControllerModule) => {
+    const result = defaultModuleCatalogProvider.saveLocalModule(mod);
+    setCatalogModules(defaultModuleCatalogProvider.listModules());
+    return result;
+  };
+
+  const handleDeleteLocalModule = (id: string) => {
+    defaultModuleCatalogProvider.deleteLocalModule(id);
+    setCatalogModules(defaultModuleCatalogProvider.listModules());
+  };
+
+  const handleSaveRigPreset = (rig: SavedRigPreset) => {
+    defaultModuleCatalogProvider.saveRig(rig);
+    setSavedRigs(defaultModuleCatalogProvider.listSavedRigs());
+  };
+
+  const handleDeleteRigPreset = (id: string) => {
+    defaultModuleCatalogProvider.deleteRig(id);
+    setSavedRigs(defaultModuleCatalogProvider.listSavedRigs());
+  };
+
+  const handleLoadCombinedDocument = (combinedDoc: ActionMapsDocument, label: string) => {
+    setDoc(combinedDoc);
+    setHardwareMapping(new Map());
+    setPreviewRemapped(false);
+    setActivePreset(label);
+    setActiveTab('matrix');
+  };
 
   // Manual Browser-to-XML Gamepad Pairing handlers
   const handleManualPair = (browserIndex: number, xmlInstance: number) => {
@@ -793,6 +845,18 @@ export const App: React.FC = () => {
             </span>
           )}
         </button>
+
+        <button
+          data-testid="tab-rig-combiner"
+          onClick={() => setActiveTab('combiner')}
+          className={`hud-tab ${activeTab === 'combiner' ? 'hud-tab-active' : 'hud-tab-inactive'}`}
+        >
+          <Combine className="w-4 h-4" />
+          Rig Combiner
+          <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-[rgba(0,240,255,0.2)] text-[#00f0ff]">
+            {catalogModules.length}
+          </span>
+        </button>
       </div>
 
       {/* Active Device Swap Preview Banner (visible across all tabs when swaps are staged) */}
@@ -873,6 +937,7 @@ export const App: React.FC = () => {
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
               onOpenVisualMap={setVisualMapDeviceInstance}
+              onExtractModule={setExtractModuleDeviceInstance}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
               onOpenGuide={setGuideSection}
             />
@@ -942,6 +1007,7 @@ export const App: React.FC = () => {
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
               onOpenVisualMap={setVisualMapDeviceInstance}
+              onExtractModule={setExtractModuleDeviceInstance}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
               onOpenGuide={setGuideSection}
             />
@@ -965,6 +1031,42 @@ export const App: React.FC = () => {
             hardwareMapping={hardwareMapping}
             previewRemapped={effectivePreviewRemapped}
             onOpenGuide={setGuideSection}
+          />
+        </div>
+      )}
+
+      {/* TAB 4: Mix-and-Match Rig Combiner & Local Module Library */}
+      {activeTab === 'combiner' && (
+        <div>
+          <RigCombiner
+            modules={catalogModules}
+            savedRigs={savedRigs}
+            onLoadCombinedDocument={handleLoadCombinedDocument}
+            onSaveLocalModule={mod => {
+              handleSaveLocalModule(mod);
+            }}
+            onDeleteLocalModule={handleDeleteLocalModule}
+            onSaveRig={handleSaveRigPreset}
+            onDeleteRig={handleDeleteRigPreset}
+            onPreviewModuleVisualMap={(slotDoc, mod) => {
+              const resolved = resolveDocumentJoysticks(slotDoc)[0];
+              if (resolved) {
+                setCombinerVisualPreview({ doc: slotDoc, device: resolved });
+              } else {
+                setCombinerVisualPreview({
+                  doc: slotDoc,
+                  device: {
+                    ...mod.deviceOptions,
+                    displayName: mod.name,
+                    isOrphan: false,
+                    bindingCount: 0,
+                    loadScreenRow: 1,
+                    loadScreenSource: 'header',
+                    vidPid: null
+                  }
+                });
+              }
+            }}
           />
         </div>
       )}
@@ -1187,19 +1289,36 @@ export const App: React.FC = () => {
       {/* Visual Joystick Binding Map Modal (rendered before BindingEditorModal so inline action edits layer on top) */}
       <JoystickVisualMapModal
         isOpen={visualMapDevice !== null}
-        onClose={() => setVisualMapDeviceInstance(null)}
-        device={visualMapDevice}
-        doc={doc}
-        conflictReport={conflictReport}
-        hardwareMapping={hardwareMapping}
-        previewRemapped={effectivePreviewRemapped}
-        onEditAction={(mapName, action) => {
-          setEditingTarget({ mapName, action });
+        onClose={() => {
+          setVisualMapDeviceInstance(null);
+          setCombinerVisualPreview(null);
         }}
+        device={visualMapDevice}
+        doc={combinerVisualPreview ? combinerVisualPreview.doc : doc}
+        conflictReport={combinerVisualPreview ? null : conflictReport}
+        hardwareMapping={combinerVisualPreview ? new Map() : hardwareMapping}
+        previewRemapped={combinerVisualPreview ? false : effectivePreviewRemapped}
+        onEditAction={
+          combinerVisualPreview
+            ? undefined
+            : (mapName, action) => {
+                setEditingTarget({ mapName, action });
+              }
+        }
         onSelectAction={(actionName) => {
+          setCombinerVisualPreview(null);
           setSearchQuery(actionName);
           setActiveTab('matrix');
         }}
+      />
+
+      {/* Extract Single-Device Role Module Modal */}
+      <ExtractModuleModal
+        isOpen={extractModuleDevice !== null}
+        onClose={() => setExtractModuleDeviceInstance(null)}
+        doc={doc}
+        device={extractModuleDevice}
+        onSaveModule={handleSaveLocalModule}
       />
 
       {/* Interactive Binding Editor Modal */}

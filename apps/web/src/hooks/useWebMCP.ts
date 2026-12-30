@@ -91,9 +91,9 @@ export interface UseWebMCPOptions {
   hardwareMapping: Map<number, number>;
   conflictReport: ConflictReport | null;
   deviceScope: string;
-  activeTab: 'matrix' | 'inspector' | 'conflicts';
+  activeTab: 'matrix' | 'inspector' | 'conflicts' | 'combiner';
   searchQuery: string;
-  onSetActiveTab: (tab: 'matrix' | 'inspector' | 'conflicts') => void;
+  onSetActiveTab: (tab: 'matrix' | 'inspector' | 'conflicts' | 'combiner') => void;
   onSetSearchQuery: (query: string) => void;
   onSetDeviceScope: (scope: string) => void;
   onSetHardwareMapping: (mapping: Map<number, number>) => void;
@@ -1144,8 +1144,8 @@ export function useWebMCP(options: UseWebMCPOptions) {
           properties: {
             activeTab: {
               type: 'string',
-              description: "Switch the active HUD tab: 'matrix', 'inspector', or 'conflicts'.",
-              enum: ['matrix', 'inspector', 'conflicts']
+              description: "Switch the active HUD tab: 'matrix', 'inspector', 'conflicts', or 'combiner'.",
+              enum: ['matrix', 'inspector', 'conflicts', 'combiner']
             },
             searchQuery: {
               type: 'string',
@@ -1172,7 +1172,7 @@ export function useWebMCP(options: UseWebMCPOptions) {
           }
         },
         execute: wrapExecute('workspace_control', async (input: {
-          activeTab?: 'matrix' | 'inspector' | 'conflicts';
+          activeTab?: 'matrix' | 'inspector' | 'conflicts' | 'combiner';
           searchQuery?: string;
           deviceScope?: string;
           loadPreset?: 'vkb_omni' | 'dual_vkb' | 'hotas_t16000m';

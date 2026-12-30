@@ -1,4 +1,9 @@
 import type { VidPid } from '../utils/devicePairing';
+import type {
+  ControllerModule,
+  HardwareCompatibilityLevel,
+  HardwareFamilyId
+} from '@sc-mapping/shared-types';
 
 export type JoystickLayoutId =
   | 'vkb-gladiator-evo-r'
@@ -55,6 +60,10 @@ export interface JoystickVisualTemplate {
   shortName: string;
   manufacturer: string;
   category: 'flight-stick' | 'omni-throttle' | 'throttle' | 'pedals';
+  /** Electrical/DirectInput hardware family for cross-variant module compatibility */
+  hardwareFamily: HardwareFamilyId;
+  /** Physical ergonomic handedness for distinguishing mirrored variants in the same family */
+  handedness: 'right' | 'left' | 'ambidextrous' | 'feet';
   description: string;
   imageUrl: string;
   imageAspectRatio: string;
@@ -336,6 +345,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     shortName: 'VKB EVO Omni (OTA)',
     manufacturer: 'VKB',
     category: 'omni-throttle',
+    hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+    handedness: 'left',
     description: 'Left-hand Space Combat Grip mounted on the 45° angled Omni-Throttle Adapter for 6DOF strafe control.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-omni.png',
     imageAspectRatio: '1 / 1',
@@ -354,6 +365,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     shortName: 'VKB EVO Right',
     manufacturer: 'VKB',
     category: 'flight-stick',
+    hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+    handedness: 'right',
     description: 'Right-hand VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) with 3x 4-way hats, 8-way ministick, dual triggers, and base encoders.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-r.png',
     imageAspectRatio: '10 / 11',
@@ -371,6 +384,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     shortName: 'VKB EVO Left',
     manufacturer: 'VKB',
     category: 'flight-stick',
+    hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+    handedness: 'left',
     description: 'Left-hand VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) upright HOSAS grip.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-l.png',
     imageAspectRatio: '10 / 11',
@@ -388,6 +403,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     shortName: 'Warthog Stick',
     manufacturer: 'Thrustmaster',
     category: 'flight-stick',
+    hardwareFamily: 'tm-warthog-stick',
+    handedness: 'right',
     description: 'All-metal A-10C replica flight stick with dual-stage trigger, Trim POV hat, TMS, DMS, CMS, Weapon Release, Master Mode, and Pinkie Paddle.',
     imageUrl: '/images/hardware/warthog-stick.png',
     imageAspectRatio: '4 / 5',
@@ -537,6 +554,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     shortName: 'Warthog Throttle',
     manufacturer: 'Thrustmaster',
     category: 'throttle',
+    hardwareFamily: 'tm-warthog-throttle',
+    handedness: 'left',
     description: '2-section diagram showing the full dual-throttle console panel above and zoomed-in right/left handle switches below.',
     imageUrl: '/images/hardware/warthog-throttle.png',
     imageAspectRatio: '9 / 10',
@@ -748,6 +767,8 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     shortName: 'Saitek Rudder Pedals',
     manufacturer: 'Saitek / Logitech',
     category: 'pedals',
+    hardwareFamily: 'saitek-rudder-pedals',
+    handedness: 'feet',
     description: '3-axis flight rudder pedals with independent Left & Right proportional toe brakes and parallel sliding rudder rail.',
     imageUrl: '/images/hardware/saitek-rudder-pedals.png',
     imageAspectRatio: '11 / 10',
@@ -819,6 +840,70 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
 
 export function getVisualTemplateById(id: JoystickLayoutId): JoystickVisualTemplate | undefined {
   return JOYSTICK_VISUAL_TEMPLATES.find(t => t.id === id);
+}
+
+/**
+ * Returns all visual templates sharing the same electrical/DirectInput hardware family.
+ */
+export function getTemplatesByHardwareFamily(familyId: HardwareFamilyId): JoystickVisualTemplate[] {
+  return JOYSTICK_VISUAL_TEMPLATES.filter(t => t.hardwareFamily === familyId);
+}
+
+/**
+ * Collects all verified DirectInput hardwareKey tokens (lowercase) exposed by a visual template.
+ */
+export function getValidHardwareKeysForTemplate(templateId: JoystickLayoutId): Set<string> {
+  const tpl = getVisualTemplateById(templateId);
+  const keys = new Set<string>();
+  if (!tpl) return keys;
+  for (const ctrl of tpl.controls) {
+    for (const slot of ctrl.slots) {
+      keys.add(slot.primaryCode.toLowerCase());
+      for (const mk of slot.matchKeys) {
+        keys.add(mk.toLowerCase());
+      }
+    }
+  }
+  return keys;
+}
+
+/**
+ * Collects all verified DirectInput hardwareKey tokens for an electrical hardware family.
+ */
+export function getValidHardwareKeysForFamily(familyId: HardwareFamilyId): Set<string> {
+  const keys = new Set<string>();
+  for (const tpl of getTemplatesByHardwareFamily(familyId)) {
+    for (const key of getValidHardwareKeysForTemplate(tpl.id)) {
+      keys.add(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Evaluates compatibility between a ControllerModule and a user's physical controller variant.
+ * Accounts for identical underlying hardware with physical form-factor differences
+ * (e.g. VKB Gladiator NXT EVO Left vs VKB Gladiator NXT EVO Omni-Throttle OTA).
+ */
+export function getHardwareFamilyCompatibility(
+  module: Pick<ControllerModule, 'hardwareFamily' | 'preferredVariantId' | 'compatibleVariantIds'>,
+  targetVariantId: JoystickLayoutId
+): HardwareCompatibilityLevel {
+  if (module.preferredVariantId === targetVariantId) {
+    return 'exact';
+  }
+  if (module.compatibleVariantIds.includes(targetVariantId)) {
+    return 'same-family';
+  }
+  const targetTpl = getVisualTemplateById(targetVariantId);
+  if (!targetTpl || targetTpl.hardwareFamily !== module.hardwareFamily) {
+    return 'incompatible';
+  }
+  const preferredTpl = getVisualTemplateById(module.preferredVariantId as JoystickLayoutId);
+  if (preferredTpl && preferredTpl.handedness === targetTpl.handedness) {
+    return 'same-family';
+  }
+  return 'same-family-handed';
 }
 
 /**
