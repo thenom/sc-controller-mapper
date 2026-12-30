@@ -49,7 +49,7 @@ sc-mapping/
 ├── apps/
 │   └── web/                      # React 18 / Vite Web Application
 │       └── src/
-│           ├── components/       # DeviceRack.tsx, RigCombiner.tsx, ExtractModuleModal.tsx, JoystickVisualMapModal.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
+│           ├── components/       # WorkspaceBar.tsx, DeviceRack.tsx, RigCombiner.tsx, ExtractModuleModal.tsx, JoystickVisualMapModal.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
 │           ├── data/             # joystickLayouts.ts (hardware visual chart & family registry), starterModules.ts (verified Day-1 role modules), referralCodes.ts
 │           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
 │           ├── utils/            # devicePairing.ts, visualChartBindings.ts, gamepadHatDecoder.ts, moduleCatalogProvider.ts

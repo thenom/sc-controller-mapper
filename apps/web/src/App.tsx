@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ActionMapsParser,
   ActionMapsExporter,
@@ -32,6 +32,7 @@ import {
   type CombinerWorkbenchState
 } from './components/RigCombiner';
 import { ExtractModuleModal } from './components/ExtractModuleModal';
+import { WorkspaceBar } from './components/WorkspaceBar';
 import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
@@ -123,27 +124,87 @@ const SAMPLE_XML = `<?xml version="1.0" encoding="utf-8"?>
   </actionmap>
 </ActionMaps>`;
 
-export const App: React.FC = () => {
-  const [doc, setDoc] = useState<ActionMapsDocument | null>(() => {
-    try {
-      const parsed = ActionMapsParser.parseXML(SAMPLE_XML);
-      const merger = new LocalizationMerger();
-      merger.loadDictionary({
-        'v_pitch': 'Pitch (Elevator)',
-        'v_yaw': 'Yaw (Rudder)',
-        'v_roll': 'Roll (Ailerons)',
-        'v_boost': 'Engine Boost / Afterburner',
-        'v_space_brake': 'Space Brake',
-        'v_eject': 'Emergency Ejection',
-        'v_toggle_headlights': 'Exterior Ship Lights',
-        'v_attack_group1': 'Primary Weapon Group 1'
-      });
-      merger.enrichDocument(parsed);
-      return parsed;
-    } catch {
-      return null;
+const ACTIVE_WORKSPACE_STORAGE_NAME = 'scbind.activeWorkspace.v1';
+
+function buildDefaultSampleDocument(): ActionMapsDocument | null {
+  try {
+    const parsed = ActionMapsParser.parseXML(SAMPLE_XML);
+    const merger = new LocalizationMerger();
+    merger.loadDictionary({
+      'v_pitch': 'Pitch (Elevator)',
+      'v_yaw': 'Yaw (Rudder)',
+      'v_roll': 'Roll (Ailerons)',
+      'v_boost': 'Engine Boost / Afterburner',
+      'v_space_brake': 'Space Brake',
+      'v_eject': 'Emergency Ejection',
+      'v_toggle_headlights': 'Exterior Ship Lights',
+      'v_attack_group1': 'Primary Weapon Group 1'
+    });
+    merger.enrichDocument(parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function buildBlankWorkspaceDocument(): ActionMapsDocument {
+  return {
+    version: 1,
+    optionsVersion: 2,
+    rebindVersion: 2,
+    profileName: 'Custom_Workspace',
+    customisationUIHeader: {
+      label: 'Custom_Workspace',
+      description: 'Blank Star Citizen workspace',
+      image: '',
+      devices: [
+        { type: 'keyboard', instance: 1 },
+        { type: 'mouse', instance: 1 }
+      ],
+      categories: [
+        '@ui_CCSeatGeneral',
+        '@ui_CCSpaceFlight',
+        '@ui_CCTurrets',
+        '@ui_CGLightControllerDesc',
+        '@ui_CCFPS',
+        '@ui_CCVehicle',
+        '@ui_CGEASpectator',
+        '@ui_CGUIGeneral',
+        '@ui_CGOpticalTracking',
+        '@ui_CGInteraction'
+      ]
+    },
+    devices: [
+      { type: 'keyboard', instance: 1 },
+      { type: 'mouse', instance: 1 }
+    ],
+    actionMaps: {}
+  };
+}
+
+function loadSavedActiveWorkspace(): { doc: ActionMapsDocument | null; source: string } | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_NAME);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { doc?: ActionMapsDocument; source?: string };
+    if (parsed && parsed.doc && typeof parsed.doc.profileName === 'string' && parsed.doc.actionMaps) {
+      return {
+        doc: parsed.doc,
+        source: parsed.source || 'Saved Workspace'
+      };
     }
-  });
+  } catch {
+    // Ignore storage access or parse errors
+  }
+  return null;
+}
+
+export const App: React.FC = () => {
+  const initialWorkspace = useMemo(() => loadSavedActiveWorkspace(), []);
+  const [doc, setDoc] = useState<ActionMapsDocument | null>(() =>
+    initialWorkspace ? initialWorkspace.doc : buildDefaultSampleDocument()
+  );
 
   const [activeTab, setActiveTab] = useState<'matrix' | 'inspector' | 'conflicts' | 'combiner'>('matrix');
   const [hardwareMapping, setHardwareMapping] = useState<Map<number, number>>(new Map());
@@ -155,7 +216,9 @@ export const App: React.FC = () => {
   const [lastDetectedInput, setLastDetectedInput] = useState<string | null>(null);
   const [isLoadingLive, setIsLoadingLive] = useState(false);
   const [daemonStatus, setDaemonStatus] = useState<string | null>(null);
-  const [activePreset, setActivePreset] = useState<string>('Dual VKB EVO Sample');
+  const [activePreset, setActivePreset] = useState<string>(() =>
+    initialWorkspace ? initialWorkspace.source : 'Dual VKB EVO Sample'
+  );
   const [deviceScope, setDeviceScope] = useState<string>('js'); // Default to joysticks
   const [inspectorDeviceIndex, setInspectorDeviceIndex] = useState<number>(0);
   const [inspectorSelectedInput, setInspectorSelectedInput] = useState<string | null>(null);
@@ -272,6 +335,51 @@ export const App: React.FC = () => {
     setActivePreset(label);
     setActiveTab('matrix');
   };
+
+  const handleRenameWorkspace = (nextName: string) => {
+    setDoc(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        profileName: nextName,
+        customisationUIHeader: prev.customisationUIHeader
+          ? { ...prev.customisationUIHeader, label: nextName }
+          : prev.customisationUIHeader
+      };
+    });
+  };
+
+  const handleClearWorkspace = () => {
+    setDoc(buildBlankWorkspaceDocument());
+    setHardwareMapping(new Map());
+    setPreviewRemapped(false);
+    setManualGamepadPairing(new Map());
+    setPairingTargetJs(null);
+    setActivePreset('Blank Workspace');
+  };
+
+  const handleResetToSampleWorkspace = () => {
+    const sample = buildDefaultSampleDocument();
+    setDoc(sample);
+    setHardwareMapping(new Map());
+    setPreviewRemapped(false);
+    setManualGamepadPairing(new Map());
+    setPairingTargetJs(null);
+    setActivePreset('Dual VKB EVO Sample');
+  };
+
+  // Persist active workspace locally so work-in-progress survives page reloads
+  useEffect(() => {
+    if (!doc) return;
+    try {
+      window.localStorage.setItem(
+        ACTIVE_WORKSPACE_STORAGE_NAME,
+        JSON.stringify({ doc, source: activePreset })
+      );
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }, [doc, activePreset]);
 
   // Manual Browser-to-XML Gamepad Pairing handlers
   const handleManualPair = (browserIndex: number, xmlInstance: number) => {
@@ -771,84 +879,20 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Profile Telemetry Bar */}
-      <div className="glass-panel p-3.5 mb-6 flex flex-wrap items-center justify-between gap-4 text-xs">
-        {/* Starter Presets (Templates) */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <Sparkles className="w-4 h-4 text-[#ffb700]" />
-          <div className="flex items-center gap-1.5 mr-1">
-            <span className="text-[#94a3b8] font-semibold uppercase tracking-wider text-[11px]">Starter Presets:</span>
-            <span className="text-[10px] text-[#64748b] hidden sm:inline" title="Ready-made sample Star Citizen XML profiles you can load to explore or customize">(Sample Profiles)</span>
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              onClick={() => handleLoadSamplePreset('vkb_evo_hosas_omni.xml', 'Dual VKB (Right + Omni Left)')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'Dual VKB (Right + Omni Left)'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Right VKB Gladiator EVO + Left Omni-Throttle (OTA)"
-            >
-              Dual VKB (Right + Omni Left OTA)
-            </button>
-            <button
-              onClick={() => handleLoadSamplePreset('dual_vkb_evo_hosas.xml', 'Dual VKB HOSAS')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'Dual VKB HOSAS'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Dual standard VKB Gladiator EVO flight sticks"
-            >
-              Dual VKB EVO (HOSAS)
-            </button>
-            <button
-              onClick={() => handleLoadSamplePreset('warthog_hotas_saitek_pedals.xml', 'Warthog HOTAS + Saitek Pedals')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'Warthog HOTAS + Saitek Pedals'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Thrustmaster HOTAS Warthog Stick + Dual Throttle + Saitek Pro Flight Rudder Pedals"
-            >
-              Warthog HOTAS + Saitek Pedals
-            </button>
-            <button
-              onClick={() => handleLoadSamplePreset('hotas_t16000m.xml', 'T.16000M HOTAS')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'T.16000M HOTAS'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Thrustmaster T.16000M Flight Stick + TWCS Throttle"
-            >
-              Thrustmaster T.16000M (HOTAS)
-            </button>
-          </div>
-        </div>
-
-        {/* HUD Metrics */}
-        <div className="flex items-center gap-4 font-mono text-xs text-[#94a3b8]">
-          <span>
-            Active Profile: <strong className="text-white font-bold">{activePreset}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Action Maps: <strong className="text-[#00f0ff]">{Object.keys(doc?.actionMaps || {}).length}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Total Actions: <strong className="text-[#00ff88]">{totalActionsCount}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Conflicts: <strong className={conflictReport?.hasFatalConflicts ? 'text-[#ff2a4b]' : 'text-[#00ff88]'}>
-              {conflictReport?.conflicts.length || 0}
-            </strong>
-          </span>
-        </div>
-      </div>
+      {/* Active Workspace Management & Live Telemetry Bar */}
+      <WorkspaceBar
+        doc={doc}
+        workspaceSource={activePreset}
+        joystickCount={joystickDevices.length}
+        totalActionsCount={totalActionsCount}
+        conflictReport={conflictReport}
+        activeTab={activeTab}
+        onRenameWorkspace={handleRenameWorkspace}
+        onClearWorkspace={handleClearWorkspace}
+        onResetToSample={handleResetToSampleWorkspace}
+        onOpenCombiner={() => setActiveTab('combiner')}
+        onOpenConflicts={() => setActiveTab('conflicts')}
+      />
 
       {/* Primary HUD Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-[#2d415f] mb-6">

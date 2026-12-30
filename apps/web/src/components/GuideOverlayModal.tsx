@@ -286,10 +286,10 @@ export const GuideOverlayModal: React.FC<GuideOverlayModalProps> = ({
                 <div className="p-3.5 rounded-lg bg-[#090d15] border border-[#2d415f] space-y-1.5">
                   <div className="text-xs font-bold text-white flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-[#ffb700]" />
-                    <span>Starter Presets (Sample Profiles)</span>
+                    <span>Active Workspace &amp; Rig Combiner</span>
                   </div>
                   <p className="text-[11px] text-[#cbd5e1]">
-                    <strong>Use when:</strong> You want to load a complete example XML profile (Dual VKB OTA, Dual VKB HOSAS, or T.16000M HOTAS) to test the workspace or build a new layout from scratch.
+                    <strong>Use when:</strong> Managing your active work-in-progress profile (rename, clear, or auto-save locally across all 4 tabs) or mixing and matching verified single-device controller role modules in the <strong>Rig Combiner</strong> tab.
                   </p>
                 </div>
 

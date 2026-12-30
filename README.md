@@ -74,7 +74,7 @@ Keybinding Architect supports all standard DirectInput devices, with tailored pr
 ### 1. Live Web Application (Recommended for Pilots)
 Launch directly at **[https://scbind.com](https://scbind.com)** in any modern desktop browser.
 - **100% Local Browser Processing**: Your XML files never leave your computer.
-- **Import Your Profile**: Click **Import XML** to load your exported Star Citizen profile from `LIVE/USER/Client/0/Controls/Mappings/` (always keep a backup copy of your original XML files first), or choose one of the built-in **Starter Presets** (Dual VKB HOSAS, VKB Omni-Throttle OTA, Warthog HOTAS + Saitek Pedals, or Thrustmaster T.16000M HOTAS).
+- **Import or Compose Your Active Workspace**: Click **Import XML** to load your exported Star Citizen profile from `LIVE/USER/Client/0/Controls/Mappings/` (always keep a backup copy of your original XML files first), or open the **Rig Combiner** tab to mix and match single-device controller role modules into your live Active Workspace. Rename, clear, or auto-save your workspace across all 4 tabs right from the **Active Workspace** bar.
 - **Re-Index, Audit & Export**: Drag and drop controller cards in the **Device Rack** to fix `jsX_` ordering, check **Conflict Diagnostics**, and click **Export XML** to save your updated profile.
 
 ### 2. Self-Hosting with Docker / Podman

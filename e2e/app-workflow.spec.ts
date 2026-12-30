@@ -24,19 +24,27 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     await expect(page.locator('[draggable="true"]').filter({ hasText: /VKBsim Gladiator EVO L/i })).toBeVisible();
   });
 
-  test('switches starter templates / presets seamlessly', async ({ page }) => {
-    // Click Thrustmaster T.16000M HOTAS preset
-    const hotasButton = page.getByRole('button', { name: /Thrustmaster T\.16000M \(HOTAS\)/i });
-    await expect(hotasButton).toBeVisible();
-    await hotasButton.click();
+  test('manages Active Workspace: renames, persists across reload, clears, and loads demo', async ({ page }) => {
+    const workspaceBar = page.getByTestId('workspace-bar');
+    await expect(workspaceBar).toBeVisible();
 
-    // Verify active profile badge updates
-    await expect(page.getByText('T.16000M HOTAS')).toBeVisible();
+    // 1. Rename active workspace inline
+    const nameInput = page.getByTestId('workspace-name-input');
+    await nameInput.fill('Pilot_Squadron_Profile');
+    await expect(nameInput).toHaveValue('Pilot_Squadron_Profile');
 
-    // Click Dual VKB (Right + Omni Left OTA) preset
-    const omniButton = page.getByRole('button', { name: /Dual VKB \(Right \+ Omni Left OTA\)/i });
-    await omniButton.click();
-    await expect(page.getByText('Dual VKB (Right + Omni Left)')).toBeVisible();
+    // 2. Reload page and verify workspace persisted in localStorage
+    await page.reload();
+    await expect(page.getByTestId('workspace-name-input')).toHaveValue('Pilot_Squadron_Profile');
+
+    // 3. Clear workspace (2-step confirmation)
+    await page.getByTestId('clear-workspace-btn').click();
+    await page.getByTestId('confirm-clear-workspace-btn').click();
+    await expect(page.getByTestId('workspace-source-badge')).toHaveText('Blank Workspace');
+
+    // 4. Restore demo sample
+    await page.getByTestId('reset-sample-workspace-btn').click();
+    await expect(page.getByTestId('workspace-source-badge')).toHaveText('Dual VKB EVO Sample');
   });
 
   test('navigates between Keybinding Matrix, Device Inspector, and Conflict Diagnostics tabs', async ({ page }) => {
@@ -454,9 +462,11 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     await modal.getByRole('button', { name: /Close Chart/i }).click();
     await expect(modal).not.toBeVisible();
 
-    // 2. Load Warthog HOTAS + Saitek Pedals starter preset and verify all 3 visual maps
-    await page.getByRole('button', { name: /Warthog HOTAS \+ Saitek Pedals/i }).click();
-    await expect(page.getByText('Warthog HOTAS + Saitek Pedals').first()).toBeVisible();
+    // 2. Load Warthog HOTAS + Saitek Pedals via Rig Combiner into Active Workspace and verify all 3 visual maps
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-warthog-full-hotas').click();
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.getByTestId('workspace-source-badge')).toContainText(/Warthog_HOTAS/i);
 
     await expect(page.getByTestId('open-visual-map-js1')).toContainText('Warthog Stick');
     await expect(page.getByTestId('open-visual-map-js2')).toContainText('Warthog Throttle');
@@ -466,7 +476,7 @@ test.describe('Star Citizen Keybinding Architect E2E UX Suite', () => {
     await page.getByTestId('open-visual-map-js3').click();
     await expect(modal).toBeVisible();
     await expect(modal).toContainText('Saitek Pro Flight Rudder Pedals — Visual Binding Chart');
-    await expect(modal.getByTestId('visual-callout-left_toe_brake')).toContainText(/Space Brake/i);
+    await expect(modal.getByTestId('visual-callout-left_toe_brake')).toContainText(/Spacebrake|Space Brake/i);
     await expect(modal.getByTestId('visual-callout-right_toe_brake')).toContainText(/Boost/i);
     await expect(modal.getByTestId('visual-callout-rudder_axis')).toContainText(/Yaw/i);
 

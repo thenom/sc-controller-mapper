@@ -317,8 +317,10 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await page.keyboard.press('Escape');
     await expect(modal).not.toBeVisible();
 
-    // Switch to Dual VKB Omni preset and verify Omni Left OTA auto-detects on js2
-    await page.getByRole('button', { name: /Dual VKB \(Right \+ Omni Left OTA\)/i }).click();
+    // Load Dual VKB Omni recipe via Rig Combiner into Active Workspace and verify Omni Left OTA auto-detects on js2
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-vkb-hosas-omni').click();
+    await page.getByTestId('load-combined-rig-btn').click();
     await expect(page.getByTestId('open-visual-map-js2')).toContainText('VKB EVO Omni (OTA)');
     await page.getByTestId('open-visual-map-js2').click();
     await expect(modal.locator('img[src="/images/hardware/vkb-gladiator-evo-omni.png"]')).toBeVisible();
