@@ -304,4 +304,61 @@ describe('ergonomicsEvaluator', () => {
     expect(report.tips.some(t => t.controlTitle?.includes('js1 · VKBsim Gladiator EVO R'))).toBe(true);
     expect(report.tips.some(t => t.controlTitle?.includes('js2 · TWCS Throttle'))).toBe(true);
   });
+
+  it('respects mutually exclusive Operator Modes and operational domains (Scanning/Mining/Salvage/Turret on trigger & hats produce zero false positives)', () => {
+    const multiModeStick = makeTestModule({
+      role: 'flight-primary',
+      preferredVariantId: 'vkb-gladiator-evo-r',
+      actionMaps: {
+        // Main trigger shared across mutually exclusive Operator Modes: Weapons, Scanning, Mining, Salvage
+        spaceship_weapons: {
+          name: 'spaceship_weapons',
+          actions: {
+            v_attack_group1: { name: 'v_attack_group1', inputs: [makeBinding('button1')] }
+          }
+        },
+        spaceship_scanning: {
+          name: 'spaceship_scanning',
+          actions: {
+            v_scanning_trigger_scan: { name: 'v_scanning_trigger_scan', inputs: [makeBinding('button1', { activationMode: 'hold' })] },
+            v_scanning_focus_increase: { name: 'v_scanning_focus_increase', inputs: [makeBinding('button6')] },
+            v_scanning_focus_decrease: { name: 'v_scanning_focus_decrease', inputs: [makeBinding('button8')] }
+          }
+        },
+        spaceship_mining: {
+          name: 'spaceship_mining',
+          actions: {
+            v_mining_laser_fire: { name: 'v_mining_laser_fire', inputs: [makeBinding('button1')] },
+            v_mining_throttle_increase: { name: 'v_mining_throttle_increase', inputs: [makeBinding('button21')] },
+            v_mining_throttle_decrease: { name: 'v_mining_throttle_decrease', inputs: [makeBinding('button22')] }
+          }
+        },
+        // Hat A3 owns Targeting in Combat mode while Scanning focus uses it in Scanning mode
+        spaceship_targeting_advanced: {
+          name: 'spaceship_targeting_advanced',
+          actions: {
+            v_target_under_reticle: { name: 'v_target_under_reticle', inputs: [makeBinding('button6')] },
+            v_target_cycle_hostile_fwd: { name: 'v_target_cycle_hostile_fwd', inputs: [makeBinding('button7')] }
+          }
+        },
+        // Non-spaceship domains (Turret / On-Foot / Ground Vehicle) must not trigger cockpit HOTAS warnings
+        turret_movement: {
+          name: 'turret_movement',
+          actions: {
+            v_turret_gyromode: { name: 'v_turret_gyromode', inputs: [makeBinding('button7')] }
+          }
+        },
+        player: {
+          name: 'player',
+          actions: {
+            sprint: { name: 'sprint', inputs: [makeBinding('button1')] }
+          }
+        }
+      }
+    });
+
+    const report = evaluateModuleErgonomics(multiModeStick);
+    expect(report.status).toBe('good');
+    expect(report.tips).toEqual([]);
+  });
 });

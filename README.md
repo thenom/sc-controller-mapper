@@ -1,7 +1,7 @@
 # Star Citizen Keybinding Architect
 
 [![Continuous Integration](https://github.com/thenom/sc-controller-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/thenom/sc-controller-mapper/actions/workflows/ci.yml)
-![Star Citizen Compatibility](https://img.shields.io/badge/Star%20Citizen-Alpha%204.x%20Compatible-00f0ff.svg?style=flat&logo=target)
+![Star Citizen Compatibility](https://img.shields.io/badge/Star%20Citizen-Alpha%205.0%20Compatible-00f0ff.svg?style=flat&logo=target)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Fuel the Server](https://img.shields.io/badge/Ko--fi-Fuel%20the%20Server-ff5e5b.svg?logo=kofi)](https://ko-fi.com/thenom)
 
@@ -25,19 +25,29 @@ Configuring complex HOTAS, HOSAS, pedals, and button boxes in Star Citizen's nat
 - **Live Hardware Listening & Browser-to-XML Pairing**: Powered by the HTML5 Gamepad API. Auto-matches distinct peripherals by USB VID/PID or product name and provides one-click **Identify / Press Button** pairing for identical dual sticks—bridging browser HID slot order to Star Citizen's XML `jsX_` IDs across Listen Mode, Binding Capture, and the Live HUD.
 - **Lossless CryEngine XML Round-Tripping**: Never discards device `<options>` blocks (axis inversions, sensitivity curves, product GUIDs) and preserves concurrent secondary `<addbind>` inputs alongside primary `<rebind>` overrides.
 - **Interactive Visual Joystick Binding Charts**: Open a physically accurate real-hardware diagram directly from any device card in the **Hardware Device Rack** (including multi-view close-up collages for dense throttles, MIT-attributed from EDRefCard) with dynamic SVG leader lines pointing from physical buttons, triggers, hats, switches, and axes to color-coded Star Citizen actions (`[M]`, `[H]`, `[DT]`, `[ADD]` markers, category filters, click-to-edit, and Print/PDF export). Supported diagrams include **VKB Gladiator NXT EVO (Right, Left, Omni-Throttle Left & Right OTA)**, **VIRPIL Constellation ALPHA (Right & Left)**, **Thrustmaster HOTAS Warthog (Stick & Dual Throttle)**, **Thrustmaster T.16000M FCS & TWCS Throttle**, **Logitech / Saitek X56 Rhino (Stick & Dual Throttle)**, and **Saitek / Logitech G Pro Flight Rudder Pedals**, with an extensible layout registry ready for additional controllers.
-- **Mix-and-Match Rig Combiner & Single-Device Role Modules**: Combine individual controller role modules across different brands (e.g., Dual VIRPIL Constellation ALPHA HOSAS, VIRPIL ALPHA + Warthog Throttle + Pedals, VKB EVO + T.16000M HOSAS, VKB EVO + TWCS HOTAS, T.16000M + TWCS, or Logitech X56 Rhino HOTAS) into one lossless Star Citizen `actionmaps.xml`. Automatically recognizes identical underlying hardware families (such as VKB EVO Left ↔ Omni-Throttle OTA and VIRPIL Constellation ALPHA Right ↔ Left with toggleable ergonomics presets), flags cross-module `<addbind>` and Dual Analog Axis overlaps as Warnings, evaluates whole-cockpit Flight Readiness, and lets you extract your own single-device modules (validated against an ≥80% Completeness Gate) or save private Local Drafts and `.scmodule.json` files right in your browser.
+- **Mix-and-Match Rig Combiner & Single-Device Role Modules**: Combine individual controller role modules across different brands (e.g., Dual VIRPIL Constellation ALPHA HOSAS, VIRPIL ALPHA + Warthog Throttle + Pedals, VKB EVO + T.16000M HOSAS, VKB EVO + TWCS HOTAS, T.16000M + TWCS, or Logitech X56 Rhino HOTAS) into one lossless Star Citizen `actionmaps.xml`. Automatically recognizes identical underlying hardware families (such as VKB EVO Right/Left/Omni Left & Right OTA and VIRPIL Constellation ALPHA Right ↔ Left with toggleable ergonomics presets), flags cross-module `<addbind>` and Dual Analog Axis overlaps as Warnings, evaluates whole-cockpit Flight Readiness, provides a lightweight **Advisory HOTAS/HOSAS Ergonomics Flag** (context- and Operator-Mode-aware via `ExclusionMatrix`) across the Active Workspace bar, Rig Combiner, Extract Module modal, and Visual Binding Map, and lets you extract your own single-device modules (validated against an ≥80% Completeness Gate) or save private Local Drafts and `.scmodule.json` files right in your browser.
 - **WebMCP Browser AI Agent Ready (`document.modelContext`)**: Exposes 9 structured client-side tools (`get_profile_summary`, `audit_conflicts`, `search_bindings_and_catalog`, `find_unused_joystick_inputs`, `set_action_binding`, `auto_fix_obsolete_conflicts`, `remap_joystick_instances`, `configure_joystick_options`, and `workspace_control`) so W3C WebMCP-compatible browser AI assistants (e.g., Chrome with `chrome://flags/#enable-webmcp-testing` and a WebMCP agent host) can audit, search, edit, and download flight profiles deterministically in memory.
 
 ---
 
 ## Feature Showcase
 
-### 1. Visual Hardware Device Rack, Orphan Discovery & Re-Indexing
-Re-order your physical flight sticks with intuitive drag-and-drop and toggle **Preview Export IDs** to inspect remapped `jsX_` bindings before exporting. Each card displays its corresponding Star Citizen **Load Control Profile** row (`<CustomisationUIHeader><devices>`), automatically detects orphan `jsX_` bindings missing an `<options>` block, and lets you pair live browser gamepads directly to XML device IDs.
+### 1. Active Workspace, Visual Hardware Device Rack & Re-Indexing
+Manage your live profile across all 4 tabs from the pinned **Active Workspace** bar (inline rename with filename validation, auto-save, live device/action/conflict telemetry, and an advisory **HOTAS/HOSAS Ergonomics Flag**). Re-order your physical flight sticks with drag-and-drop, open **Visual Binding Maps** or **Extract Role Modules** right from any device card, inspect Star Citizen **Load Control Profile** rows (`<CustomisationUIHeader><devices>`), discover orphan `jsX_` bindings, and pair live browser gamepads directly to XML device IDs.
 
-![Visual Hardware Device Rack](docs/images/main_dashboard.png)
+![Active Workspace and Hardware Device Rack](docs/images/main_dashboard.png)
 
-### 2. Intelligent Conflict Diagnostics Engine
+### 2. Mix-and-Match Rig Combiner & Verified Role Modules
+Combine single-device controller role modules across different manufacturers into one lossless Star Citizen XML—with 17 verified starter modules, 11 Quick-Start cross-brand recipes, hardware-family variant selection (e.g. VKB EVO Right / Left / Omni Left & Right OTA, VIRPIL Constellation ALPHA Right & Left), toggleable ergonomics presets, `<addbind>` overlap controls, and a whole-cockpit Flight Readiness checklist.
+
+![Mix-and-Match Rig Combiner](docs/images/rig_combiner.png)
+
+### 3. Interactive Visual Joystick Binding Charts
+Inspect and edit physical controller mappings on transparent real-hardware cutouts (13 templates, MIT-attributed from EDRefCard) with measured SVG leader lines, color-coded Star Citizen categories, modifier/activation markers, live Ergonomics feedback, and Print/PDF export.
+
+![Interactive Visual Joystick Binding Chart](docs/images/visual_binding_map.png)
+
+### 4. Intelligent Conflict Diagnostics Engine
 Filter and audit bindings across four severity tiers—with XML device product names displayed directly beside every `jsX_` input tag so you immediately know which peripheral owns each conflict:
 - **Fatal Collisions (Red)**: Direct execution collisions or lethal hold-vs-press overlaps (e.g. `v_eject` vs. `v_lights_toggle`).
 - **Input Warnings (Amber)**: Latency buffer penalties (~250ms tap buffer delay caused by pairing double-tap with single-tap).
@@ -46,12 +56,12 @@ Filter and audit bindings across four severity tiers—with XML device product n
 
 ![Conflict Diagnostics Engine](docs/images/conflict_diagnostics.png)
 
-### 3. Hardware Device Inspector & Live Controller HUD
+### 5. Hardware Device Inspector & Live Controller HUD
 DirectInput telemetry interface featuring a 32-button matrix and analog axis deflection meters for physical throttle, stick, rudder, and slider inputs. Includes an **Offline Profile Simulation Mode** for testing profiles when away from your gaming rig.
 
 ![Hardware Device Inspector](docs/images/device_inspector.png)
 
-### 4. Interactive Binding Editor Modal
+### 6. Interactive Binding Editor Modal
 Fine-grained control over individual commands. Assign primary `<rebind>` overrides or additive concurrent `<addbind>` inputs, configure activation modes (`press`, `hold`, `double_tap`, `smart_toggle`), adjust `multiTap` counts, or use the hardware capture listener.
 
 ![Interactive Binding Editor](docs/images/binding_editor_modal.png)

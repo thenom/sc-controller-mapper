@@ -4,6 +4,7 @@ import type {
   ControllerModule,
   ControllerRoleId
 } from '@sc-mapping/shared-types';
+import { ExclusionMatrix } from '@sc-mapping/resolver';
 import {
   getVisualTemplateById,
   matchDeviceToVisualTemplate,
@@ -226,6 +227,32 @@ function isBaseControlOnStick(
   );
 }
 
+const DEDICATED_OPERATOR_MODE_MAPS = new Set([
+  'spaceship_weapons',
+  'spaceship_missiles',
+  'spaceship_mining',
+  'spaceship_salvage',
+  'spaceship_scanning',
+  'ship_scanning'
+]);
+
+function isSpaceshipCockpitMap(mapName: string): boolean {
+  const lower = mapName.toLowerCase();
+  if (lower === 'default' || lower === 'debug' || lower === 'server_renderer') {
+    return false;
+  }
+  return ExclusionMatrix.areContextsConcurrent(lower, 'spaceship_movement');
+}
+
+function areErgonomicallyConcurrent(a: NormalizedBinding, b: NormalizedBinding): boolean {
+  if (!ExclusionMatrix.areContextsConcurrent(a.mapName, b.mapName)) return false;
+  if (ExclusionMatrix.areActionsMutuallyExclusive(a.mapName, a.actionName, b.mapName, b.actionName)) {
+    return false;
+  }
+  if (!ExclusionMatrix.areMasterModesConcurrent(a.actionName, b.actionName)) return false;
+  return true;
+}
+
 function partitionPhysicalSubControls(
   ctrl: ControlCallout
 ): Array<{ id: string; title: string; slots: ControlCallout['slots'] }> {
@@ -265,16 +292,19 @@ function evaluateBindingsErgonomics(
     tips.push(tip);
   };
 
-  // Index bindings by normalized hardware key
+  // Cockpit-only bindings for HOTAS/HOSAS ergonomics rules (excludes mutually exclusive FPS/EVA/turret/ground/camera/UI maps)
+  const cockpitBindings = bindings.filter(b => isSpaceshipCockpitMap(b.mapName));
+
+  // Index cockpit bindings by normalized hardware key
   const byKey = new Map<string, NormalizedBinding[]>();
-  for (const b of bindings) {
+  for (const b of cockpitBindings) {
     const k = b.key.toLowerCase();
     const list = byKey.get(k) || [];
     list.push(b);
     byKey.set(k, list);
   }
 
-  // Guideline 6: Destructive Action Guard (works even without a hardware template)
+  // Guideline 6: Destructive Action Guard (works across all contexts even without a hardware template)
   for (const b of bindings) {
     if (b.domain !== 'destructive') continue;
     const mode = (b.input.activationMode || 'press').toLowerCase();
@@ -297,7 +327,7 @@ function evaluateBindingsErgonomics(
 
   // Guideline 3: Role-Appropriate Hand Separation (when a role is specified)
   if (role === 'flight-primary' || role === 'flight-primary-pedals') {
-    const offRoleUtility = bindings.filter(
+    const offRoleUtility = cockpitBindings.filter(
       b =>
         b.domain === 'landing-approach' ||
         b.actionName === 'v_flightready' ||
@@ -314,7 +344,7 @@ function evaluateBindingsErgonomics(
       });
     }
   } else if (role === 'throttle-6dof') {
-    const primaryTriggersOnThrottle = bindings.filter(
+    const primaryTriggersOnThrottle = cockpitBindings.filter(
       b => b.actionName === 'v_attack_group1' || b.actionName === 'v_attack_group2'
     );
     if (primaryTriggersOnThrottle.length > 0) {
@@ -328,7 +358,7 @@ function evaluateBindingsErgonomics(
       });
     }
   } else if (role === 'pedals-yaw' || role === 'pedals-roll') {
-    const nonFlightOnPedals = bindings.filter(
+    const nonFlightOnPedals = cockpitBindings.filter(
       b =>
         b.domain === 'landing-approach' ||
         b.domain === 'ship-power' ||
@@ -347,6 +377,8 @@ function evaluateBindingsErgonomics(
   }
 
   // Guideline 4: Primary Trigger Priority (button1)
+  // Operator-mode triggers (Weapons, Missiles, Scanning, Mining, Salvage) are mutually exclusive
+  // stances and are all completely appropriate on the main trigger!
   const triggerBindings = byKey.get('button1') || [];
   if (triggerBindings.length > 0) {
     const isFlightStick =
@@ -362,10 +394,10 @@ function evaluateBindingsErgonomics(
     if (isFlightStick) {
       const nonCombatTrigger = triggerBindings.find(
         b =>
-          b.domain === 'landing-approach' ||
-          b.domain === 'ship-power' ||
-          b.domain === 'camera-view' ||
-          b.domain === 'nav-scanning'
+          !DEDICATED_OPERATOR_MODE_MAPS.has(b.mapName.toLowerCase()) &&
+          (b.domain === 'landing-approach' ||
+            b.domain === 'ship-power' ||
+            b.domain === 'camera-view')
       );
       if (nonCombatTrigger) {
         pushTip({
@@ -374,15 +406,16 @@ function evaluateBindingsErgonomics(
           guidelineTitle: 'Primary Trigger Priority',
           controlTitle: 'Main Trigger (B1)',
           actionNames: [nonCombatTrigger.actionName],
-          message: `Main Trigger (\`button1\`) is bound to \`${nonCombatTrigger.actionName}\` (${DOMAIN_LABELS[nonCombatTrigger.domain]}). Reserve the primary trigger for high-frequency combat actions like Weapon Fire.`
+          message: `Main Trigger (\`button1\`) is bound to \`${nonCombatTrigger.actionName}\` (${DOMAIN_LABELS[nonCombatTrigger.domain]}). Reserve the primary trigger for high-frequency combat or operator-mode trigger actions.`
         });
       }
     } else if (isSixDofStick) {
       const lowFreqTrigger = triggerBindings.find(
         b =>
-          b.domain === 'landing-approach' ||
-          b.domain === 'ship-power' ||
-          b.domain === 'camera-view'
+          !DEDICATED_OPERATOR_MODE_MAPS.has(b.mapName.toLowerCase()) &&
+          (b.domain === 'landing-approach' ||
+            b.domain === 'ship-power' ||
+            b.domain === 'camera-view')
       );
       if (lowFreqTrigger) {
         pushTip({
@@ -447,31 +480,45 @@ function evaluateBindingsErgonomics(
         if (matchedBindings.length === 0) continue;
 
         // Guideline 1: Hat / Encoder / Rocker Domain Coherence
+        // Only flags domains that are concurrently active in the same operational context / operator mode
+        // (reusing a combat hat for Mining, Salvage, Scanning, or SCM vs NAV is good HOTAS design!).
         if (
           ctrl.controlType === 'hat4' ||
           ctrl.controlType === 'hat8' ||
           ctrl.controlType === 'encoder' ||
           ctrl.controlType === 'toggle'
         ) {
-          const domains = new Set(
-            matchedBindings
-              .map(b => b.domain)
-              .filter(d => d !== 'other')
-          );
-          if (domains.size >= 2) {
-            const domainNames = Array.from(domains).map(d => DOMAIN_LABELS[d]);
+          const mixedDomains = new Set<ActionDomain>();
+          const mixedActionNames = new Set<string>();
+          for (let i = 0; i < matchedBindings.length; i++) {
+            const a = matchedBindings[i];
+            if (a.domain === 'other') continue;
+            for (let j = i + 1; j < matchedBindings.length; j++) {
+              const b = matchedBindings[j];
+              if (b.domain === 'other' || a.domain === b.domain) continue;
+              if (areErgonomicallyConcurrent(a, b)) {
+                mixedDomains.add(a.domain);
+                mixedDomains.add(b.domain);
+                mixedActionNames.add(a.actionName);
+                mixedActionNames.add(b.actionName);
+              }
+            }
+          }
+          if (mixedDomains.size >= 2) {
+            const domainNames = Array.from(mixedDomains).map(d => DOMAIN_LABELS[d]);
             pushTip({
               id: `hat-coherence-${sub.id}`,
               guidelineId: 'hat-coherence',
               guidelineTitle: 'Hat & Switch Coherence',
               controlTitle: sub.title,
-              actionNames: Array.from(new Set(matchedBindings.map(b => b.actionName))),
-              message: `${sub.title} mixes ${domainNames.join(' + ')}. Grouping one functional domain per hat or wheel builds faster muscle memory.`
+              actionNames: Array.from(mixedActionNames),
+              message: `${sub.title} mixes ${domainNames.join(' + ')} within the same active mode. Grouping one functional domain per hat or wheel builds faster muscle memory.`
             });
           }
         }
 
         // Guideline 5: Paired Up/Down Polarity on 2-way encoders / rockers / 2-way triggers
+        // Only compares bindings that are concurrently active (never flags cross-mode pairs).
         if (
           ctrl.controlType === 'encoder' ||
           ctrl.controlType === 'toggle' ||
@@ -482,21 +529,25 @@ function evaluateBindingsErgonomics(
           if (upSlot && downSlot && upSlot.primaryCode !== downSlot.primaryCode) {
             const upBindings = byKey.get(upSlot.primaryCode.toLowerCase()) || [];
             const downBindings = byKey.get(downSlot.primaryCode.toLowerCase()) || [];
-            if (upBindings.length > 0 && downBindings.length > 0) {
-              const upStem = getStepStem(upBindings[0].actionName);
-              const downStem = getStepStem(downBindings[0].actionName);
-              if (
-                (upStem && (!downStem || downStem.stem !== upStem.stem)) ||
-                (downStem && (!upStem || upStem.stem !== downStem.stem))
-              ) {
-                pushTip({
-                  id: `paired-polarity-${sub.id}`,
-                  guidelineId: 'paired-polarity',
-                  guidelineTitle: 'Paired Up/Down Polarity',
-                  controlTitle: sub.title,
-                  actionNames: [upBindings[0].actionName, downBindings[0].actionName],
-                  message: `${sub.title} pairs \`${upBindings[0].actionName}\` with \`${downBindings[0].actionName}\`. Pairing matching Up/Down steps on opposite directions of a rocker or wheel is easier to use by feel.`
+            for (const upB of upBindings) {
+              const concurrentDown = downBindings.filter(d => areErgonomicallyConcurrent(upB, d));
+              if (concurrentDown.length === 0) continue;
+              const upStem = getStepStem(upB.actionName);
+              if (upStem) {
+                const hasMatchingDown = concurrentDown.some(d => {
+                  const ds = getStepStem(d.actionName);
+                  return ds !== null && ds.stem === upStem.stem;
                 });
+                if (!hasMatchingDown) {
+                  pushTip({
+                    id: `paired-polarity-${sub.id}`,
+                    guidelineId: 'paired-polarity',
+                    guidelineTitle: 'Paired Up/Down Polarity',
+                    controlTitle: sub.title,
+                    actionNames: [upB.actionName, concurrentDown[0].actionName],
+                    message: `${sub.title} pairs \`${upB.actionName}\` with \`${concurrentDown[0].actionName}\`. Pairing matching Up/Down steps on opposite directions of a rocker or wheel is easier to use by feel.`
+                  });
+                }
               }
             }
           }
