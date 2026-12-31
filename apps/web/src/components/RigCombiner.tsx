@@ -9,6 +9,7 @@ import type {
 import {
   ActionMapsExporter,
   combineModulesToDocument,
+  countNonJoystickBindings,
   detectActionOverlaps,
   moduleToDocument
 } from '@sc-mapping/parser';
@@ -31,6 +32,7 @@ import {
   Layers,
   Map as MapIcon,
   Plus,
+  RefreshCw,
   Save,
   ShieldCheck,
   Sliders,
@@ -96,6 +98,8 @@ export const DEFAULT_COMBINER_WORKBENCH: CombinerWorkbenchState = {
 interface RigCombinerProps {
   modules: ControllerModule[];
   savedRigs: SavedRigPreset[];
+  activeWorkspaceDoc?: ActionMapsDocument | null;
+  activeWorkspaceLabel?: string;
   workbench?: CombinerWorkbenchState;
   onWorkbenchChange?: (
     updater:
@@ -117,6 +121,8 @@ function makeSlotUid(): string {
 export const RigCombiner: React.FC<RigCombinerProps> = ({
   modules,
   savedRigs,
+  activeWorkspaceDoc,
+  activeWorkspaceLabel,
   workbench,
   onWorkbenchChange,
   onLoadCombinedDocument,
@@ -179,6 +185,10 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
     return map;
   }, [modules]);
 
+  const workspaceModules = useMemo(
+    () => modules.filter(m => m.source === 'workspace-current'),
+    [modules]
+  );
   const starterModules = useMemo(
     () => modules.filter(m => m.source === 'verified-starter'),
     [modules]
@@ -188,7 +198,10 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
     [modules]
   );
   const localDraftModules = useMemo(
-    () => modules.filter(m => m.source === 'local-draft' || m.status === 'draft'),
+    () =>
+      modules.filter(
+        m => m.source !== 'workspace-current' && (m.source === 'local-draft' || m.status === 'draft')
+      ),
     [modules]
   );
 
@@ -199,17 +212,31 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
         if (!mod) return null;
         const targetVar = s.targetVariantId ?? mod.preferredVariantId;
         const variantTpl = getVisualTemplateById(targetVar as JoystickLayoutId);
+        const keepOriginalWorkspaceProduct =
+          mod.source === 'workspace-current' && targetVar === mod.preferredVariantId;
         return {
           slotInstance: s.slotInstance,
           module: mod,
           targetVariantId: targetVar,
-          targetProductName: variantTpl?.defaultProductName,
+          targetProductName: keepOriginalWorkspaceProduct
+            ? mod.deviceOptions.productName
+            : variantTpl?.defaultProductName,
           activeAdaptationId: s.activeAdaptationId
         } as RigSlotAssignment;
       })
       .filter((x): x is RigSlotAssignment => x !== null)
       .sort((a, b) => a.slotInstance - b.slotInstance);
   }, [slots, moduleById]);
+
+  const usesWorkspaceSlot = useMemo(
+    () => resolvedSlots.some(s => s.module.source === 'workspace-current'),
+    [resolvedSlots]
+  );
+
+  const preservedNonJoystickCount = useMemo(
+    () => (usesWorkspaceSlot ? countNonJoystickBindings(activeWorkspaceDoc) : 0),
+    [usesWorkspaceSlot, activeWorkspaceDoc]
+  );
 
   const overlaps = useMemo(() => detectActionOverlaps(resolvedSlots), [resolvedSlots]);
 
@@ -218,9 +245,10 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
     return combineModulesToDocument(resolvedSlots, {
       profileName,
       overlapResolutions,
-      defaultOverlapStrategy: 'addbind'
+      defaultOverlapStrategy: 'addbind',
+      preserveNonJoystickFrom: usesWorkspaceSlot ? activeWorkspaceDoc : null
     });
-  }, [resolvedSlots, profileName, overlapResolutions]);
+  }, [resolvedSlots, profileName, overlapResolutions, usesWorkspaceSlot, activeWorkspaceDoc]);
 
   const combinedConflicts = useMemo(() => {
     if (!combinedDoc) return null;
@@ -253,10 +281,31 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
     setStatusMessage(`Loaded recipe: ${recipe.name}`);
   };
 
+  const handleSyncFromActiveWorkspace = () => {
+    if (workspaceModules.length === 0) return;
+    const rawName = (activeWorkspaceDoc?.profileName || '').trim();
+    const nextProfileName = validateProfileName(rawName).valid ? rawName : 'Imported_Rig';
+    updateWorkbench({
+      profileName: nextProfileName,
+      slots: workspaceModules.map((mod, idx) => ({
+        uid: makeSlotUid(),
+        slotInstance: idx + 1,
+        moduleId: mod.id,
+        targetVariantId: mod.preferredVariantId
+      })),
+      overlapResolutions: {}
+    });
+    const label = activeWorkspaceDoc?.profileName || activeWorkspaceLabel || 'Active Workspace';
+    setStatusMessage(
+      `Synced ${workspaceModules.length} controller(s) from active workspace "${label}". You can now inspect readiness, swap any controller for a starter module, or add new hardware.`
+    );
+  };
+
   const handleAddSlot = (preferredModuleId?: string) => {
     const usedIds = new Set(slots.map(s => s.moduleId));
     const fallbackMod =
       (preferredModuleId ? moduleById.get(preferredModuleId) : undefined) ||
+      starterModules.find(m => !usedIds.has(m.id)) ||
       modules.find(m => !usedIds.has(m.id)) ||
       modules[0];
     if (!fallbackMod) return;
@@ -381,7 +430,11 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
       updatedAt: now
     };
     onSaveRig(rig);
-    setStatusMessage(`Saved rig "${rig.name}" to your local browser library.`);
+    setStatusMessage(
+      usesWorkspaceSlot
+        ? `Saved rig "${rig.name}" to your local browser library. Note: Active Workspace slots follow whichever XML is currently loaded—use Extract Module on a device card to save a reusable snapshot.`
+        : `Saved rig "${rig.name}" to your local browser library.`
+    );
   };
 
   const handleLoadSavedRig = (rig: SavedRigPreset) => {
@@ -454,6 +507,18 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {workspaceModules.length > 0 && (
+              <button
+                type="button"
+                data-testid="sync-from-workspace-btn"
+                onClick={handleSyncFromActiveWorkspace}
+                className="px-3 py-1.5 rounded text-xs font-mono font-semibold border border-[#00f0ff]/45 bg-[rgba(0,240,255,0.1)] hover:bg-[#00f0ff] text-[#00f0ff] hover:text-black inline-flex items-center gap-1.5 transition-all"
+                title="Load your active workspace's imported controllers into Rig Combiner as Custom (Imported) slots"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Sync Active Workspace ({workspaceModules.length})</span>
+              </button>
+            )}
             <input
               ref={importInputRef}
               type="file"
@@ -541,9 +606,21 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
               </button>
             </div>
 
-            {slots.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#8492a6] border border-dashed border-[#2d415f] rounded-lg">
-                No controller modules selected. Click <strong>Add Controller Slot</strong> or pick a Quick-Start recipe above.
+            {resolvedSlots.length === 0 ? (
+              <div className="py-10 text-center text-xs text-[#8492a6] border border-dashed border-[#2d415f] rounded-lg space-y-2">
+                <div>
+                  No controller modules selected. Click <strong>Add Controller Slot</strong>, sync your active workspace, or pick a Quick-Start recipe above.
+                </div>
+                {workspaceModules.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleSyncFromActiveWorkspace}
+                    className="px-3 py-1.5 rounded text-xs font-mono font-semibold border border-[#00f0ff]/45 bg-[rgba(0,240,255,0.1)] hover:bg-[#00f0ff] text-[#00f0ff] hover:text-black inline-flex items-center gap-1.5 transition-all"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Sync Active Workspace ({workspaceModules.length})</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -582,7 +659,14 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                           <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#141c2c] text-[#cbd5e1] border border-[#2d415f]">
                             {roleMeta?.shortLabel || mod.role}
                           </span>
-                          {mod.source === 'verified-starter' ? (
+                          {mod.source === 'workspace-current' ? (
+                            <span
+                              data-testid={`slot-workspace-badge-js${slotState.slotInstance}`}
+                              className="text-[10px] font-mono px-2 py-0.5 rounded bg-[rgba(0,240,255,0.16)] text-[#00f0ff] border border-[#00f0ff]/45 inline-flex items-center gap-1"
+                            >
+                              <Layers className="w-3 h-3" /> Active Workspace
+                            </span>
+                          ) : mod.source === 'verified-starter' ? (
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[rgba(0,255,136,0.14)] text-[#00ff88] border border-[#00ff88]/35 inline-flex items-center gap-1">
                               <ShieldCheck className="w-3 h-3" /> Verified Starter
                             </span>
@@ -609,11 +693,16 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                             type="button"
                             onClick={() => {
                               const variantTpl = getVisualTemplateById(selectedVariant);
+                              const keepOriginal =
+                                mod.source === 'workspace-current' &&
+                                selectedVariant === mod.preferredVariantId;
                               const singleDoc = moduleToDocument(
                                 mod,
                                 slotState.slotInstance,
                                 slotState.activeAdaptationId,
-                                variantTpl?.defaultProductName
+                                keepOriginal
+                                  ? mod.deviceOptions.productName
+                                  : variantTpl?.defaultProductName
                               );
                               onPreviewModuleVisualMap(singleDoc, mod);
                             }}
@@ -664,6 +753,15 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                             onChange={e => handleSlotModuleChange(slotState.uid, e.target.value)}
                             className="mt-1 w-full px-2.5 py-1.5 rounded bg-[#0d131f] border border-[#2d415f] text-white focus:outline-none focus:border-[#00f0ff]"
                           >
+                            {workspaceModules.length > 0 && (
+                              <optgroup label="Current Active Workspace (Imported)">
+                                {workspaceModules.map(m => (
+                                  <option key={m.id} value={m.id}>
+                                    {m.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
                             <optgroup label="Verified Starter Modules">
                               {starterModules.map(m => (
                                 <option key={m.id} value={m.id}>
@@ -936,6 +1034,15 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                     {readiness?.scorePercent ?? 0}%
                   </div>
                 </div>
+              </div>
+            )}
+
+            {preservedNonJoystickCount > 0 && (
+              <div
+                data-testid="preserved-kbm-notice"
+                className="p-2.5 rounded bg-[rgba(0,240,255,0.08)] border border-[#00f0ff]/35 text-[11px] text-[#7dd3fc]"
+              >
+                Preserving <strong>{preservedNonJoystickCount}</strong> keyboard / mouse / gamepad binding(s) from your active workspace.
               </div>
             )}
 

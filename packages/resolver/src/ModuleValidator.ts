@@ -288,10 +288,20 @@ export const ROLE_DEFINITIONS: Record<ControllerRoleId, RoleDefinition> = {
         anyOfActions: ['v_afterburner', 'v_strafe_up', 'v_strafe_forward']
       }
     ]
+  },
+  custom: {
+    id: 'custom',
+    label: 'Custom / Imported Controller',
+    shortLabel: 'Custom (Imported)',
+    description: 'Controller imported directly from an active Star Citizen XML profile without assigning a fixed starter role.',
+    minCoveragePercent: 0,
+    checklist: []
   }
 };
 
-export const ROLE_DEFINITION_LIST: RoleDefinition[] = Object.values(ROLE_DEFINITIONS);
+export const ROLE_DEFINITION_LIST: RoleDefinition[] = Object.values(ROLE_DEFINITIONS).filter(
+  r => r.id !== 'custom'
+);
 
 export interface ValidateModuleOptions {
   /** Optional catalog manager instance (defaults to canonical game-extracted catalog) */
@@ -389,7 +399,13 @@ export function validateControllerModule(
 
   const totalChecklistCount = roleDef.checklist.length;
   const coveragePercent =
-    totalChecklistCount > 0 ? Math.round((satisfiedChecklistCount / totalChecklistCount) * 100) : 0;
+    totalChecklistCount > 0 ? Math.round((satisfiedChecklistCount / totalChecklistCount) * 100) : 100;
+
+  if (module.role === 'custom') {
+    reasons.push(
+      'Custom / Imported controllers must be assigned a standard role before saving as a complete reusable module.'
+    );
+  }
 
   if (invalidActions.length > 0) {
     reasons.push(
@@ -426,6 +442,7 @@ export function validateControllerModule(
   }
 
   const passed =
+    module.role !== 'custom' &&
     invalidActions.length === 0 &&
     invalidHardwareKeys.length === 0 &&
     conflictReport.fatalCount === 0 &&

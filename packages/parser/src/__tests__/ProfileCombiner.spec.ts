@@ -3,6 +3,7 @@ import {
   ActionMapsExporter,
   ActionMapsParser,
   combineModulesToDocument,
+  countNonJoystickBindings,
   detectActionOverlaps,
   extractModuleFromDocument
 } from '../index.js';
@@ -132,5 +133,65 @@ describe('ProfileCombiner', () => {
     expect(preferred.actionMaps.spaceship_movement.actions.v_space_brake.inputs).toHaveLength(1);
     expect(preferred.actionMaps.spaceship_movement.actions.v_space_brake.inputs[0].input).toBe('js2_button2');
     expect(preferred.actionMaps.spaceship_movement.actions.v_space_brake.inputs[0].bindType).toBe('rebind');
+  });
+
+  it('preserves keyboard, mouse, and gamepad bindings and options when preserveNonJoystickFrom is supplied', () => {
+    const importedXml = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="PilotCustom">
+  <options type="keyboard" instance="1" Product="Keyboard"/>
+  <options type="mouse" instance="1" Product="Mouse">
+    <flight_move_pitch invert="1"/>
+  </options>
+  <options type="joystick" instance="1" Product="VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}"/>
+  <actionmap name="spaceship_movement">
+    <action name="v_pitch">
+      <rebind input="js1_y"/>
+    </action>
+    <action name="v_space_brake">
+      <rebind input="js1_button4"/>
+      <addbind input="kb1_x"/>
+    </action>
+  </actionmap>
+  <actionmap name="player">
+    <action name="attack1">
+      <rebind input="mo1_mouse1"/>
+    </action>
+  </actionmap>
+</ActionMaps>`;
+
+    const importedDoc = ActionMapsParser.parseXML(importedXml);
+    importedDoc.devices.push({ type: 'gamepad', instance: 1 });
+    expect(countNonJoystickBindings(importedDoc)).toBe(2);
+    expect(countNonJoystickBindings(null)).toBe(0);
+
+    const mod1 = extractModuleFromDocument(importedDoc, 1, {
+      id: 'workspace-current-js1',
+      name: 'VKB EVO R (Workspace js1)',
+      description: 'Imported',
+      role: 'custom',
+      hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+      preferredVariantId: 'vkb-gladiator-evo-r',
+      compatibleVariantIds: ['vkb-gladiator-evo-r'],
+      source: 'workspace-current'
+    });
+
+    const combined = combineModulesToDocument([{ slotInstance: 1, module: mod1 }], {
+      profileName: 'PilotCustom_Extended',
+      preserveNonJoystickFrom: importedDoc
+    });
+
+    // Non-joystick options (keyboard, mouse, gamepad) preserved
+    expect(combined.devices.some(d => d.type === 'keyboard')).toBe(true);
+    expect(combined.devices.some(d => d.type === 'mouse')).toBe(true);
+    expect(combined.devices.some(d => d.type === 'gamepad')).toBe(true);
+
+    // Joystick + keyboard bind on same action merged cleanly via <addbind>
+    const brakeInputs = combined.actionMaps.spaceship_movement.actions.v_space_brake.inputs;
+    expect(brakeInputs.map(i => i.input)).toEqual(['js1_button4', 'kb1_x']);
+    expect(brakeInputs[0].bindType).toBe('rebind');
+    expect(brakeInputs[1].bindType).toBe('addbind');
+
+    // Non-joystick-only map preserved intact
+    expect(combined.actionMaps.player.actions.attack1.inputs[0].input).toBe('mo1_mouse1');
   });
 });

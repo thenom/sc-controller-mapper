@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RigCombiner, DEFAULT_COMBINER_WORKBENCH } from '../RigCombiner';
 import { STARTER_CONTROLLER_MODULES } from '../../data/starterModules';
+import { ActionMapsParser, extractModuleFromDocument } from '@sc-mapping/parser';
 import type { ControllerModule, SavedRigPreset } from '@sc-mapping/shared-types';
 import { serializeModuleToJson } from '../../utils/moduleCatalogProvider';
 
@@ -203,5 +204,107 @@ describe('RigCombiner', () => {
     await waitFor(() => {
       expect(screen.getByText(/Invalid JSON file/i)).toBeDefined();
     });
+  });
+
+  it('syncs imported active workspace controllers as Custom (Imported) slots, preserves KBM bindings, and lets pilots swap or add hardware', () => {
+    const importedXml = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="TheNomCustom">
+  <options type="joystick" instance="1" Product="VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}"/>
+  <options type="joystick" instance="2" Product="VKBsim Gladiator EVO L   {0201231D-0000-0000-0000-504944564944}"/>
+  <actionmap name="spaceship_movement">
+    <action name="v_pitch"><rebind input="js1_y"/></action>
+    <action name="v_yaw"><rebind input="js1_x"/></action>
+    <action name="v_roll"><rebind input="js1_rotz"/></action>
+    <action name="v_strafe_longitudinal"><rebind input="js2_y"/></action>
+  </actionmap>
+  <actionmap name="spaceship_weapons">
+    <action name="v_attack_group1"><rebind input="js1_button1"/></action>
+  </actionmap>
+  <actionmap name="player">
+    <action name="attack1"><rebind input="mo1_mouse1"/></action>
+    <action name="jump"><rebind input="kb1_space"/></action>
+  </actionmap>
+</ActionMaps>`;
+
+    const workspaceDoc = ActionMapsParser.parseXML(importedXml);
+    const wsMod1: ControllerModule = {
+      ...extractModuleFromDocument(workspaceDoc, 1, {
+        id: 'workspace-current-js1',
+        name: 'VKBsim Gladiator EVO R (Workspace js1)',
+        description: 'Imported js1',
+        role: 'custom',
+        hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+        preferredVariantId: 'vkb-gladiator-evo-r',
+        compatibleVariantIds: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
+        source: 'workspace-current'
+      }),
+      source: 'workspace-current',
+      status: 'complete'
+    };
+    const wsMod2: ControllerModule = {
+      ...extractModuleFromDocument(workspaceDoc, 2, {
+        id: 'workspace-current-js2',
+        name: 'VKBsim Gladiator EVO L (Workspace js2)',
+        description: 'Imported js2',
+        role: 'custom',
+        hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+        preferredVariantId: 'vkb-gladiator-evo-l',
+        compatibleVariantIds: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
+        source: 'workspace-current'
+      }),
+      source: 'workspace-current',
+      status: 'complete'
+    };
+
+    const onLoadCombinedDocument = vi.fn();
+    const onSaveRig = vi.fn();
+
+    render(
+      <RigCombiner
+        modules={[wsMod1, wsMod2, ...STARTER_CONTROLLER_MODULES]}
+        savedRigs={[]}
+        activeWorkspaceDoc={workspaceDoc}
+        activeWorkspaceLabel="TheNomCustom.xml"
+        onLoadCombinedDocument={onLoadCombinedDocument}
+        onSaveLocalModule={vi.fn()}
+        onDeleteLocalModule={vi.fn()}
+        onSaveRig={onSaveRig}
+        onDeleteRig={vi.fn()}
+        onPreviewModuleVisualMap={vi.fn()}
+      />
+    );
+
+    // Click Sync Active Workspace button
+    const syncBtn = screen.getByTestId('sync-from-workspace-btn');
+    expect(syncBtn.textContent).toContain('Sync Active Workspace (2)');
+    fireEvent.click(syncBtn);
+
+    // Both imported controllers appear with Active Workspace & Custom (Imported) badges
+    expect(screen.getByTestId('slot-workspace-badge-js1')).toBeDefined();
+    expect(screen.getByTestId('slot-workspace-badge-js2')).toBeDefined();
+    expect(screen.getByTestId('combiner-slot-js1').textContent).toContain('Custom (Imported)');
+    expect(screen.getByTestId('combiner-profile-name-input')).toHaveProperty('value', 'TheNomCustom');
+    expect(screen.getByTestId('preserved-kbm-notice').textContent).toContain('2');
+
+    // Add a 3rd controller slot (new hardware) and select Saitek Pedals
+    fireEvent.click(screen.getByTestId('add-combiner-slot-btn'));
+    fireEvent.change(screen.getByTestId('slot-module-select-js3'), {
+      target: { value: 'starter-saitek-pedals-yaw' }
+    });
+
+    // Save rig shows helpful note about Active Workspace slots
+    fireEvent.click(screen.getByTestId('save-combined-rig-btn'));
+    expect(onSaveRig).toHaveBeenCalledTimes(1);
+
+    // Load combined rig into workspace and verify exact product string, new js3 pedals, and preserved KBM bindings
+    fireEvent.click(screen.getByTestId('load-combined-rig-btn'));
+    expect(onLoadCombinedDocument).toHaveBeenCalledTimes(1);
+    const loadedDoc = onLoadCombinedDocument.mock.calls[0][0];
+    const js1Opt = loadedDoc.devices.find((d: any) => d.type === 'joystick' && d.instance === 1);
+    const js3Opt = loadedDoc.devices.find((d: any) => d.type === 'joystick' && d.instance === 3);
+    expect(js1Opt.productName).toBe('VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}');
+    expect(js3Opt.productName).toContain('Saitek Pro Flight Rudder Pedals');
+    expect(loadedDoc.actionMaps.player.actions.attack1.inputs[0].input).toBe('mo1_mouse1');
+    expect(loadedDoc.actionMaps.player.actions.jump.inputs[0].input).toBe('kb1_space');
   });
 });

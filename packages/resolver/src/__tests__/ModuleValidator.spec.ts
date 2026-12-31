@@ -3,6 +3,8 @@ import type { ActionMapsDocument, ControllerModule } from '@sc-mapping/shared-ty
 import { ConflictSeverity } from '@sc-mapping/shared-types';
 import {
   ConflictResolver,
+  ROLE_DEFINITIONS,
+  ROLE_DEFINITION_LIST,
   evaluateRigReadiness,
   validateControllerModule
 } from '../index.js';
@@ -136,6 +138,21 @@ describe('ModuleValidator (Completeness Gate)', () => {
     expect(res.passed).toBe(false);
     expect(res.status).toBe('draft');
     expect(res.reasons.some(r => /obsolete\/deprecated/i.test(r))).toBe(true);
+  });
+
+  it('supports custom imported role metadata while keeping it non-publishable in the Completeness Gate', () => {
+    expect(ROLE_DEFINITIONS.custom.shortLabel).toBe('Custom (Imported)');
+    expect(ROLE_DEFINITION_LIST.some(r => r.id === 'custom')).toBe(false);
+
+    const customMod: ControllerModule = {
+      ...makeFlightStickModule(EIGHT_OF_TEN),
+      role: 'custom',
+      source: 'workspace-current'
+    };
+    const res = validateControllerModule(customMod);
+    expect(res.coveragePercent).toBe(100);
+    expect(res.passed).toBe(false);
+    expect(res.reasons.some(r => /standard role/i.test(r))).toBe(true);
   });
 });
 

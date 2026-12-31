@@ -70,6 +70,33 @@ export interface CombineModulesOptions {
   overlapResolutions?: Record<string, OverlapResolutionChoice>;
   /** Default strategy for any action bound by 2+ slots (defaults to 'addbind') */
   defaultOverlapStrategy?: 'addbind' | 'prefer-slot';
+  /**
+   * Optional source document whose non-joystick bindings (keyboard, mouse, gamepad)
+   * and non-joystick <options> blocks should be preserved losslessly when combining.
+   */
+  preserveNonJoystickFrom?: ActionMapsDocument | null;
+}
+
+/**
+ * Counts active non-joystick (keyboard, mouse, gamepad) inputs in an ActionMapsDocument.
+ */
+export function countNonJoystickBindings(doc?: ActionMapsDocument | null): number {
+  if (!doc) return 0;
+  let count = 0;
+  for (const group of Object.values(doc.actionMaps)) {
+    for (const action of Object.values(group.actions)) {
+      for (const inp of action.inputs || []) {
+        if (
+          inp.hardwareKey &&
+          inp.hardwareKey.trim().length > 0 &&
+          !(inp.devicePrefix || '').toLowerCase().startsWith('js')
+        ) {
+          count++;
+        }
+      }
+    }
+  }
+  return count;
 }
 
 /**
@@ -304,15 +331,29 @@ export function combineModulesToDocument(
   const defaultStrategy = options.defaultOverlapStrategy ?? 'addbind';
   const resolutions = options.overlapResolutions ?? {};
 
-  const devices: ActionMapsDocument['devices'] = [
-    { type: 'keyboard', instance: 1 },
-    { type: 'mouse', instance: 1 }
-  ];
+  const preservedNonJoystickDevices = options.preserveNonJoystickFrom
+    ? options.preserveNonJoystickFrom.devices
+        .filter(d => d.type !== 'joystick')
+        .map(d => JSON.parse(JSON.stringify(d)))
+    : [];
 
-  const headerDevices: NonNullable<ActionMapsDocument['customisationUIHeader']>['devices'] = [
-    { type: 'keyboard', instance: 1 },
-    { type: 'mouse', instance: 1 }
-  ];
+  const devices: ActionMapsDocument['devices'] =
+    preservedNonJoystickDevices.length > 0
+      ? preservedNonJoystickDevices
+      : [
+          { type: 'keyboard', instance: 1 },
+          { type: 'mouse', instance: 1 }
+        ];
+
+  if (!devices.some(d => d.type === 'keyboard')) {
+    devices.unshift({ type: 'keyboard', instance: 1 });
+  }
+  if (!devices.some(d => d.type === 'mouse')) {
+    devices.push({ type: 'mouse', instance: 1 });
+  }
+
+  const headerDevices: NonNullable<ActionMapsDocument['customisationUIHeader']>['devices'] =
+    devices.map(d => ({ type: d.type, instance: d.instance }));
 
   // Track merged action maps keyed by canonical lowercase mapName
   const canonicalMapNames = new Map<string, string>();
@@ -437,6 +478,72 @@ export function combineModulesToDocument(
       inputs: mergedInputs,
       tags: primary.action.tags ? [...primary.action.tags] : undefined
     };
+  }
+
+  // Third pass: preserve non-joystick bindings (kb1_, mo1_, gp1_) when extending an imported workspace
+  if (options.preserveNonJoystickFrom) {
+    for (const [srcMapName, srcGroup] of Object.entries(options.preserveNonJoystickFrom.actionMaps)) {
+      const mapLower = srcMapName.toLowerCase();
+      const targetMapName = canonicalMapNames.get(mapLower) || srcMapName;
+
+      for (const [srcActionName, srcAction] of Object.entries(srcGroup.actions)) {
+        const nonJsInputs = (srcAction.inputs || []).filter(
+          inp =>
+            inp.hardwareKey &&
+            inp.hardwareKey.trim().length > 0 &&
+            !(inp.devicePrefix || '').toLowerCase().startsWith('js')
+        );
+        if (nonJsInputs.length === 0) continue;
+
+        if (!canonicalMapNames.has(mapLower)) {
+          canonicalMapNames.set(mapLower, targetMapName);
+        }
+        if (!mergedActionMaps[targetMapName]) {
+          mergedActionMaps[targetMapName] = {
+            name: targetMapName,
+            label: srcGroup.label,
+            actions: {}
+          };
+        }
+
+        const existingActionKey = Object.keys(mergedActionMaps[targetMapName].actions).find(
+          k => k.toLowerCase() === srcActionName.toLowerCase()
+        );
+        const targetActionKey = existingActionKey || srcActionName;
+        const existingAction = mergedActionMaps[targetMapName].actions[targetActionKey];
+
+        if (existingAction) {
+          const seen = new Set(
+            existingAction.inputs.map(
+              inp => `${inp.input.toLowerCase()}|${inp.activationMode || ''}|${inp.multiTap || ''}`
+            )
+          );
+          for (const inp of nonJsInputs) {
+            const sig = `${inp.input.toLowerCase()}|${inp.activationMode || ''}|${inp.multiTap || ''}`;
+            if (seen.has(sig)) continue;
+            seen.add(sig);
+            existingAction.inputs.push({
+              ...inp,
+              modifiers: inp.modifiers ? [...inp.modifiers] : undefined,
+              bindType: existingAction.inputs.length === 0 ? 'rebind' : 'addbind'
+            });
+          }
+        } else {
+          const catalogEntry = CatalogManager.getActionEntry(srcActionName);
+          mergedActionMaps[targetMapName].actions[targetActionKey] = {
+            name: targetActionKey,
+            label: srcAction.label || catalogEntry?.label || targetActionKey,
+            description: srcAction.description || catalogEntry?.description,
+            inputs: nonJsInputs.map((inp, idx) => ({
+              ...inp,
+              modifiers: inp.modifiers ? [...inp.modifiers] : undefined,
+              bindType: idx === 0 ? 'rebind' : 'addbind'
+            })),
+            tags: srcAction.tags ? [...srcAction.tags] : undefined
+          };
+        }
+      }
+    }
   }
 
   const sanitizedProfileName = options.profileName.trim() || 'CombinedRig';

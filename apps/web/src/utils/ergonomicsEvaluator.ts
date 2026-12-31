@@ -577,6 +577,27 @@ function evaluateBindingsErgonomics(
   };
 }
 
+function inferRoleFromBindings(
+  bindings: NormalizedBinding[],
+  template: JoystickVisualTemplate | null
+): ControllerRoleId | undefined {
+  if (template?.category === 'pedals') return 'pedals-yaw';
+  if (template?.category === 'throttle' || template?.category === 'omni-throttle') {
+    return 'throttle-6dof';
+  }
+
+  let hasPitchOrRoll = false;
+  let hasLongitudinalStrafe = false;
+  for (const b of bindings) {
+    if (b.actionName === 'v_pitch' || b.actionName === 'v_roll') hasPitchOrRoll = true;
+    if (b.actionName.startsWith('v_strafe_longitudinal')) hasLongitudinalStrafe = true;
+  }
+
+  if (hasPitchOrRoll && !hasLongitudinalStrafe) return 'flight-primary';
+  if (hasLongitudinalStrafe && !hasPitchOrRoll) return 'throttle-6dof';
+  return undefined;
+}
+
 /**
  * Evaluates ergonomic guidelines for a single-device ControllerModule (normalized to js1_).
  */
@@ -603,7 +624,10 @@ export function evaluateModuleErgonomics(
     }
   }
 
-  return evaluateBindingsErgonomics(bindings, template, module.role);
+  const effectiveRole =
+    module.role === 'custom' ? inferRoleFromBindings(bindings, template) : module.role;
+
+  return evaluateBindingsErgonomics(bindings, template, effectiveRole);
 }
 
 /**

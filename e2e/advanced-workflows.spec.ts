@@ -501,4 +501,60 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await expect(page.locator('img[src="/images/hardware/virpil-alpha-right.png"]')).toBeVisible();
     await page.keyboard.press('Escape');
   });
+
+  test('reflects an imported XML in Rig Combiner as Custom (Imported) slots, adds new hardware, and preserves KBM bindings on export', async ({ page }) => {
+    const importedXml = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="Imported_Dual_VKB">
+  <options type="joystick" instance="1" Product="VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}"/>
+  <options type="joystick" instance="2" Product="VKBsim Gladiator EVO L   {0201231D-0000-0000-0000-504944564944}"/>
+  <actionmap name="spaceship_movement">
+    <action name="v_pitch"><rebind input="js1_y"/></action>
+    <action name="v_yaw"><rebind input="js1_x"/></action>
+    <action name="v_roll"><rebind input="js1_rotz"/></action>
+    <action name="v_strafe_longitudinal"><rebind input="js2_y"/></action>
+    <action name="v_afterburner"><rebind input="js2_button1"/></action>
+    <action name="v_space_brake"><rebind input="js2_button2"/></action>
+  </actionmap>
+  <actionmap name="spaceship_weapons">
+    <action name="v_attack_group1"><rebind input="js1_button1"/></action>
+  </actionmap>
+  <actionmap name="player">
+    <action name="attack1"><rebind input="mo1_mouse1"/></action>
+    <action name="jump"><rebind input="kb1_space"/></action>
+  </actionmap>
+</ActionMaps>`;
+
+    // 1. Import XML into Workspace
+    const fileInput = page.locator('input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: 'Imported_Dual_VKB.xml',
+      mimeType: 'text/xml',
+      buffer: Buffer.from(importedXml, 'utf-8')
+    });
+
+    // 2. Switch to Rig Combiner and verify imported sticks are automatically reflected as Custom (Imported)
+    await page.getByTestId('tab-rig-combiner').click();
+    await expect(page.getByTestId('combiner-profile-name-input')).toHaveValue('Imported_Dual_VKB');
+    await expect(page.getByTestId('slot-workspace-badge-js1')).toBeVisible();
+    await expect(page.getByTestId('slot-workspace-badge-js2')).toBeVisible();
+    await expect(page.getByTestId('combiner-slot-js1')).toContainText('Custom (Imported)');
+    await expect(page.getByTestId('preserved-kbm-notice')).toContainText('2');
+
+    // 3. Add a newly acquired hardware piece (Saitek Pedals as js3)
+    await page.getByTestId('add-combiner-slot-btn').click();
+    await page.getByTestId('slot-module-select-js3').selectOption('starter-saitek-pedals-yaw');
+    await expect(page.getByTestId('combiner-slot-js3')).toBeVisible();
+
+    // 4. Export combined XML and verify original Product GUIDs, new js3 pedals, and preserved KBM binds
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('export-combined-xml-btn').click();
+    const download = await downloadPromise;
+    const xmlContent = fs.readFileSync((await download.path())!, 'utf-8');
+    expect(xmlContent).toContain('VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}');
+    expect(xmlContent).toContain('VKBsim Gladiator EVO L   {0201231D-0000-0000-0000-504944564944}');
+    expect(xmlContent).toContain('Saitek Pro Flight Rudder Pedals');
+    expect(xmlContent).toContain('input="js3_rotz"');
+    expect(xmlContent).toContain('input="mo1_mouse1"');
+    expect(xmlContent).toContain('input="kb1_space"');
+  });
 });

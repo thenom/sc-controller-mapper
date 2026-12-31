@@ -3,6 +3,7 @@ import {
   ActionMapsParser,
   ActionMapsExporter,
   LocalizationMerger,
+  extractModuleFromDocument,
   GAME_METADATA
 } from '@sc-mapping/parser';
 import {
@@ -36,6 +37,10 @@ import { WorkspaceBar } from './components/WorkspaceBar';
 import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
 import { validateProfileName } from './utils/profileNameValidation';
 import { evaluateWorkspaceErgonomics } from './utils/ergonomicsEvaluator';
+import {
+  getTemplatesByHardwareFamily,
+  matchDeviceToVisualTemplate
+} from './data/joystickLayouts';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
@@ -202,6 +207,61 @@ function loadSavedActiveWorkspace(): { doc: ActionMapsDocument | null; source: s
   return null;
 }
 
+function buildWorkspaceSlotModules(
+  targetDoc: ActionMapsDocument | null,
+  devices: ResolvedJoystickDevice[]
+): ControllerModule[] {
+  if (!targetDoc || devices.length === 0) return [];
+  return devices.map(dev => {
+    const match = matchDeviceToVisualTemplate(dev);
+    const family = match ? match.template.hardwareFamily : 'generic-joystick';
+    const preferredVariantId = match ? match.template.id : 'generic-joystick';
+    const compatibleVariantIds =
+      family !== 'generic-joystick'
+        ? getTemplatesByHardwareFamily(family).map(v => v.id)
+        : ['generic-joystick'];
+
+    const extracted = extractModuleFromDocument(targetDoc, dev.instance, {
+      id: `workspace-current-js${dev.instance}`,
+      name: `${dev.displayName || dev.productName} (Workspace js${dev.instance})`,
+      description: `Imported from active workspace "${targetDoc.profileName || 'Custom'}" (js${dev.instance}).`,
+      role: 'custom',
+      hardwareFamily: family,
+      preferredVariantId,
+      compatibleVariantIds,
+      source: 'workspace-current',
+      author: 'Active Workspace'
+    });
+
+    return {
+      ...extracted,
+      source: 'workspace-current',
+      status: 'complete'
+    };
+  });
+}
+
+function buildWorkbenchFromDocument(
+  targetDoc: ActionMapsDocument,
+  devices: ResolvedJoystickDevice[]
+): CombinerWorkbenchState {
+  const rawName = (targetDoc.profileName || '').trim();
+  const safeName = validateProfileName(rawName).valid ? rawName : 'Imported_Rig';
+  return {
+    profileName: safeName,
+    slots: devices.map((dev, idx) => {
+      const match = matchDeviceToVisualTemplate(dev);
+      return {
+        uid: `ws-slot-${dev.instance}-${Date.now()}-${idx}`,
+        slotInstance: idx + 1,
+        moduleId: `workspace-current-js${dev.instance}`,
+        targetVariantId: match ? match.template.id : 'generic-joystick'
+      };
+    }),
+    overlapResolutions: {}
+  };
+}
+
 export const App: React.FC = () => {
   const initialWorkspace = useMemo(() => loadSavedActiveWorkspace(), []);
   const [doc, setDoc] = useState<ActionMapsDocument | null>(() =>
@@ -298,6 +358,16 @@ export const App: React.FC = () => {
     return resolveDocumentJoysticks(doc);
   }, [doc]);
 
+  // Synthesize live ephemeral modules for every joystick in the active workspace
+  // so Rig Combiner can reflect imported XMLs, swap single sticks, or add new hardware.
+  const workspaceSlotModules = useMemo<ControllerModule[]>(() => {
+    return buildWorkspaceSlotModules(doc, joystickDevices);
+  }, [doc, joystickDevices]);
+
+  const combinerModules = useMemo<ControllerModule[]>(() => {
+    return [...workspaceSlotModules, ...catalogModules];
+  }, [workspaceSlotModules, catalogModules]);
+
   const workspaceErgonomics = useMemo(() => {
     return evaluateWorkspaceErgonomics(doc, joystickDevices);
   }, [doc, joystickDevices]);
@@ -339,6 +409,14 @@ export const App: React.FC = () => {
     setHardwareMapping(new Map());
     setPreviewRemapped(false);
     setActivePreset(label);
+    handleCombinerWorkbenchChange(prev => ({
+      ...prev,
+      slots: prev.slots.map(s =>
+        s.moduleId.startsWith('workspace-current-js')
+          ? { ...s, moduleId: `workspace-current-js${s.slotInstance}` }
+          : s
+      )
+    }));
     setActiveTab('matrix');
   };
 
@@ -362,6 +440,16 @@ export const App: React.FC = () => {
     setManualGamepadPairing(new Map());
     setPairingTargetJs(null);
     setActivePreset('Blank Workspace');
+    handleCombinerWorkbenchChange(prev =>
+      prev.slots.some(s => s.moduleId.startsWith('workspace-current-js'))
+        ? {
+            ...prev,
+            slots: prev.slots
+              .filter(s => !s.moduleId.startsWith('workspace-current-js'))
+              .map((s, idx) => ({ ...s, slotInstance: idx + 1 }))
+          }
+        : prev
+    );
   };
 
   const handleResetToSampleWorkspace = () => {
@@ -592,8 +680,9 @@ export const App: React.FC = () => {
         } else {
           const parsed = ActionMapsParser.parseXML(content);
           setDoc(parsed);
+          const resolvedDevs = resolveDocumentJoysticks(parsed);
           const initialMap = new Map<number, number>();
-          resolveDocumentJoysticks(parsed).forEach(d => {
+          resolvedDevs.forEach(d => {
             initialMap.set(d.instance, d.instance);
           });
           setHardwareMapping(initialMap);
@@ -601,12 +690,16 @@ export const App: React.FC = () => {
           setManualGamepadPairing(new Map());
           setPairingTargetJs(null);
           setActivePreset(file.name);
+          if (resolvedDevs.length > 0) {
+            handleCombinerWorkbenchChange(buildWorkbenchFromDocument(parsed, resolvedDevs));
+          }
         }
       } catch (err: any) {
         alert(`Error parsing file: ${err.message}`);
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
   const workspaceNameValidation = useMemo(
@@ -1145,8 +1238,10 @@ export const App: React.FC = () => {
       {activeTab === 'combiner' && (
         <div>
           <RigCombiner
-            modules={catalogModules}
+            modules={combinerModules}
             savedRigs={savedRigs}
+            activeWorkspaceDoc={doc}
+            activeWorkspaceLabel={activePreset}
             workbench={combinerWorkbench}
             onWorkbenchChange={handleCombinerWorkbenchChange}
             onLoadCombinedDocument={handleLoadCombinedDocument}

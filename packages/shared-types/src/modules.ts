@@ -25,7 +25,8 @@ export type ControllerRoleId =
   | 'flight-primary-pedals'
   | 'throttle-6dof'
   | 'pedals-yaw'
-  | 'pedals-roll';
+  | 'pedals-roll'
+  | 'custom';
 
 /**
  * How closely a module's hardware matches a target physical controller variant.
@@ -43,7 +44,8 @@ export type ModuleSource =
   | 'verified-starter'
   | 'local-saved'
   | 'local-draft'
-  | 'community';
+  | 'community'
+  | 'workspace-current';
 
 export type ExternalSoftwareRequirement =
   | 'none'
