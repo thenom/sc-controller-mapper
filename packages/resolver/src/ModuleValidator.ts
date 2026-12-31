@@ -173,9 +173,9 @@ export const ROLE_DEFINITIONS: Record<ControllerRoleId, RoleDefinition> = {
   },
   'throttle-6dof': {
     id: 'throttle-6dof',
-    label: 'Throttle / Left Stick (6DOF Strafe & Systems)',
+    label: 'Throttle / Off-Hand Stick (6DOF Strafe & Systems)',
     shortLabel: 'Throttle / 6DOF',
-    description: 'Left-hand throttle, Omni-Throttle, or HOSAS stick covering longitudinal/lateral/vertical strafe, speed limiter, boost, brake, quantum, and ship systems.',
+    description: 'Throttle, Omni-Throttle, or off-hand HOSAS stick covering longitudinal/lateral/vertical strafe, speed limiter, boost, brake, quantum, and ship systems.',
     minCoveragePercent: MODULE_MIN_COVERAGE_PERCENT,
     checklist: [
       {
@@ -491,82 +491,141 @@ export function evaluateRigReadiness(doc: ActionMapsDocument): RigReadinessRepor
     label: string;
     essential: boolean;
     anyOf: string[];
-    hint: string;
+    legacyAliases?: string[];
+    buildHint: (bound: Set<string>, matchedLegacy: string[]) => string;
   }> = [
     {
       id: 'pitch',
       label: 'Pitch',
       essential: true,
-      anyOf: ['v_pitch'],
-      hint: 'Add a Primary Flight Stick module.'
+      anyOf: ['v_pitch', 'v_pitch_up', 'v_pitch_down'],
+      buildHint: () =>
+        'No joystick input bound to Pitch (v_pitch). Bind v_pitch on your primary flight stick or add a Flight Stick module.'
     },
     {
       id: 'roll',
       label: 'Roll',
       essential: true,
-      anyOf: ['v_roll'],
-      hint: 'Add a Flight Stick or Roll Rudder Pedals module.'
+      anyOf: ['v_roll', 'v_roll_left', 'v_roll_right'],
+      buildHint: () =>
+        'No joystick input bound to Roll (v_roll). Bind v_roll on your flight stick or add a Roll Pedals / Flight Stick module.'
     },
     {
       id: 'yaw',
       label: 'Yaw',
       essential: true,
-      anyOf: ['v_yaw'],
-      hint: 'Add Rudder Pedals (Yaw) or switch to a 3-Axis Flight Stick module.'
+      anyOf: ['v_yaw', 'v_yaw_left', 'v_yaw_right'],
+      buildHint: () =>
+        'No joystick input bound to Yaw (v_yaw). Bind v_yaw on a 3-Axis Flight Stick or add a Rudder Pedals (Yaw) module.'
     },
     {
       id: 'strafe_forward',
       label: 'Throttle / Forward Strafe',
       essential: true,
       anyOf: ['v_strafe_longitudinal', 'v_strafe_forward'],
-      hint: 'Add a Throttle / Left 6DOF Stick module.'
+      legacyAliases: ['v_strafe_longitudinal_abs_rel'],
+      buildHint: (_bound, matchedLegacy) =>
+        matchedLegacy.length > 0
+          ? `No joystick input bound to current action v_strafe_longitudinal or v_strafe_forward. Your profile binds legacy action ${matchedLegacy.join(', ')} (deprecated since Alpha 3.20) — rebind that axis to v_strafe_longitudinal.`
+          : 'No joystick input bound to Throttle / Forward-Back Strafe (v_strafe_longitudinal or v_strafe_forward). Bind it on your throttle/6DOF stick or add a Throttle / 6DOF module.'
     },
     {
       id: 'strafe_6dof',
       label: 'Lateral & Vertical Strafe',
       essential: false,
-      anyOf: ['v_strafe_lateral', 'v_strafe_vertical'],
-      hint: 'Add a 6DOF Left Stick, Omni-Throttle, or Throttle Slew module.'
+      anyOf: [
+        'v_strafe_lateral',
+        'v_strafe_vertical',
+        'v_strafe_left',
+        'v_strafe_right',
+        'v_strafe_up',
+        'v_strafe_down'
+      ],
+      buildHint: () =>
+        'No joystick input bound to Lateral or Vertical Strafe (v_strafe_lateral, v_strafe_vertical, or directional strafe). Bind on a 6DOF stick, throttle ministick/hat, or add a Throttle / 6DOF module.'
     },
     {
       id: 'boost_brake',
       label: 'Boost & Spacebrake',
       essential: true,
       anyOf: ['v_afterburner', 'v_space_brake'],
-      hint: 'Ensure both Boost and Spacebrake are assigned across Throttle/Pedals.'
+      buildHint: bound => {
+        const hasBoost = bound.has('v_afterburner');
+        const hasBrake = bound.has('v_space_brake');
+        if (hasBoost && !hasBrake) {
+          return 'Boost (v_afterburner) is bound, but Spacebrake (v_space_brake) has no joystick input.';
+        }
+        if (!hasBoost && hasBrake) {
+          return 'Spacebrake (v_space_brake) is bound, but Boost / Afterburner (v_afterburner) has no joystick input.';
+        }
+        return 'No joystick input bound to Boost (v_afterburner) or Spacebrake (v_space_brake). Bind both on your throttle, off-hand stick, or pedals.';
+      }
     },
     {
       id: 'weapons',
       label: 'Weapons & Missiles',
       essential: true,
-      anyOf: ['v_attack_group1', 'v_attack_all', 'v_weapon_toggle_launch_missile', 'v_weapon_launch_missile'],
-      hint: 'Add a Primary Flight & Combat Stick module.'
+      anyOf: [
+        'v_attack_group1',
+        'v_attack_all',
+        'v_weapon_preset_fire_guns0',
+        'v_weapon_preset_attack',
+        'v_weapon_toggle_launch_missile',
+        'v_weapon_launch_missile'
+      ],
+      buildHint: () =>
+        'No joystick input bound to Primary Weapons (v_attack_group1 / v_weapon_preset_fire_guns0) or Missiles (v_weapon_toggle_launch_missile).'
     },
     {
       id: 'targeting',
       label: 'Targeting',
       essential: false,
-      anyOf: ['v_target_lock_selected', 'v_target_under_reticle', 'v_target_cycle_hostile_fwd'],
-      hint: 'Bind Target Lock / Cycle Hostiles on your flight stick.'
+      anyOf: [
+        'v_target_lock_selected',
+        'v_target_under_reticle',
+        'v_target_cycle_hostile_fwd',
+        'v_target_cycle_all_fwd'
+      ],
+      buildHint: () =>
+        'No joystick input bound to Target Lock or Cycling (v_target_lock_selected, v_target_under_reticle, or v_target_cycle_hostile_fwd).'
     },
     {
       id: 'defensive',
       label: 'Countermeasures & Shields',
       essential: false,
-      anyOf: ['v_weapon_countermeasure_decoy_launch', 'v_weapon_countermeasure_noise_launch', 'v_shield_raise_level_forward'],
-      hint: 'Bind Decoy / Noise countermeasures and Shield distribution.'
+      anyOf: [
+        'v_weapon_countermeasure_decoy_launch',
+        'v_weapon_countermeasure_noise_launch',
+        'v_weapon_countermeasure_decoy_launch_panic',
+        'v_shield_raise_level_forward',
+        'v_shield_reset_level'
+      ],
+      buildHint: () =>
+        'No joystick input bound to Countermeasures (v_weapon_countermeasure_decoy_launch / noise) or Shields (v_shield_raise_level_forward).'
     },
     {
       id: 'modes_quantum',
       label: 'Master Modes, Quantum & Landing',
       essential: false,
-      anyOf: ['v_master_mode_cycle', 'v_master_mode_cycle_long', 'v_toggle_qdrive_engagement', 'v_toggle_landing_system'],
-      hint: 'Ensure Master Mode cycling, Quantum engagement, and Landing Gear are covered.'
+      anyOf: [
+        'v_master_mode_cycle',
+        'v_master_mode_cycle_long',
+        'v_master_mode_set_scm',
+        'v_master_mode_set_nav',
+        'v_toggle_qdrive_engagement',
+        'v_toggle_landing_system'
+      ],
+      legacyAliases: ['v_toggle_quantum_mode'],
+      buildHint: (_bound, matchedLegacy) =>
+        matchedLegacy.length > 0
+          ? `No joystick input bound to current Master Mode / Quantum / Landing actions. Your profile binds legacy action ${matchedLegacy.join(', ')} (superseded in Alpha 3.23) — rebind to v_master_mode_cycle_long or v_toggle_landing_system.`
+          : 'No joystick input bound to Master Modes (v_master_mode_cycle), Quantum Drive (v_toggle_qdrive_engagement), or Landing Gear (v_toggle_landing_system).'
     }
   ];
 
   const categories: RigReadinessCategory[] = checks.map(c => {
     const matchedActions = c.anyOf.filter(a => boundActions.has(a.toLowerCase()));
+    const matchedLegacy = (c.legacyAliases || []).filter(a => boundActions.has(a.toLowerCase()));
     // For boost_brake specifically, require BOTH v_afterburner and v_space_brake for full green
     const satisfied =
       c.id === 'boost_brake'
@@ -578,7 +637,7 @@ export function evaluateRigReadiness(doc: ActionMapsDocument): RigReadinessRepor
       satisfied,
       essential: c.essential,
       matchedActions,
-      hint: c.hint
+      hint: c.buildHint(boundActions, matchedLegacy)
     };
   });
 

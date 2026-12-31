@@ -1104,24 +1104,42 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                   {readiness.categories.map(cat => (
                     <div
                       key={cat.id}
-                      className="flex items-start justify-between gap-2 py-1 border-b border-[#2d415f]/30 last:border-0"
+                      className="py-1.5 border-b border-[#2d415f]/30 last:border-0 space-y-1"
                       title={cat.satisfied ? `Covered by: ${cat.matchedActions.join(', ')}` : cat.hint}
                     >
-                      <div className="flex items-center gap-1.5">
-                        {cat.satisfied ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00ff88] shrink-0" />
-                        ) : cat.essential ? (
-                          <AlertOctagon className="w-3.5 h-3.5 text-[#ff3344] shrink-0" />
-                        ) : (
-                          <AlertTriangle className="w-3.5 h-3.5 text-[#ffb700] shrink-0" />
-                        )}
-                        <span className={cat.satisfied ? 'text-[#e2e8f0]' : 'text-[#fbbf24]'}>
-                          {cat.label}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {cat.satisfied ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#00ff88] shrink-0" />
+                          ) : cat.essential ? (
+                            <AlertOctagon className="w-3.5 h-3.5 text-[#ff3344] shrink-0" />
+                          ) : (
+                            <AlertTriangle className="w-3.5 h-3.5 text-[#ffb700] shrink-0" />
+                          )}
+                          <span className={cat.satisfied ? 'text-[#e2e8f0]' : 'text-[#fbbf24] font-medium'}>
+                            {cat.label}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[10px] font-mono shrink-0 ${
+                            cat.satisfied
+                              ? 'text-[#64748b]'
+                              : cat.essential
+                                ? 'text-[#ff6b81]'
+                                : 'text-[#ffb700]'
+                          }`}
+                        >
+                          {cat.satisfied ? 'Ready' : cat.essential ? 'Required' : 'Optional'}
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono text-[#64748b] shrink-0">
-                        {cat.satisfied ? 'Ready' : cat.essential ? 'Required' : 'Optional'}
-                      </span>
+                      {!cat.satisfied && (
+                        <p
+                          data-testid={`readiness-hint-${cat.id}`}
+                          className="pl-5 text-[10px] leading-relaxed text-[#94a3b8]"
+                        >
+                          {cat.hint}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -230,4 +230,72 @@ describe('ConflictResolver Multi-Device <addbind> Warnings & Rig Readiness', () 
     expect(readiness.categories.find(c => c.id === 'yaw')?.satisfied).toBe(false);
     expect(readiness.categories.find(c => c.id === 'pitch')?.satisfied).toBe(true);
   });
+
+  it('provides specific diagnostic hints including legacy deprecated action detection and partial boost/brake status', () => {
+    const legacyDoc: ActionMapsDocument = {
+      version: 1,
+      profileName: 'legacy_strafe_profile',
+      devices: [],
+      actionMaps: {
+        spaceship_movement: {
+          name: 'spaceship_movement',
+          actions: {
+            v_strafe_longitudinal_abs_rel: {
+              name: 'v_strafe_longitudinal_abs_rel',
+              inputs: [{ input: 'js1_y', devicePrefix: 'js1', hardwareKey: 'y', bindType: 'rebind' }]
+            },
+            v_afterburner: {
+              name: 'v_afterburner',
+              inputs: [{ input: 'js1_button1', devicePrefix: 'js1', hardwareKey: 'button1', bindType: 'rebind' }]
+            }
+          }
+        },
+        spaceship_quantum: {
+          name: 'spaceship_quantum',
+          actions: {
+            v_toggle_quantum_mode: {
+              name: 'v_toggle_quantum_mode',
+              inputs: [{ input: 'js1_button5', devicePrefix: 'js1', hardwareKey: 'button5', bindType: 'rebind' }]
+            }
+          }
+        }
+      }
+    };
+
+    const readiness = evaluateRigReadiness(legacyDoc);
+    const strafeCat = readiness.categories.find(c => c.id === 'strafe_forward');
+    expect(strafeCat?.satisfied).toBe(false);
+    expect(strafeCat?.hint).toContain('v_strafe_longitudinal_abs_rel');
+    expect(strafeCat?.hint).toContain('v_strafe_longitudinal');
+
+    const boostBrakeCat = readiness.categories.find(c => c.id === 'boost_brake');
+    expect(boostBrakeCat?.satisfied).toBe(false);
+    expect(boostBrakeCat?.hint).toContain('Spacebrake (v_space_brake)');
+
+    const modesCat = readiness.categories.find(c => c.id === 'modes_quantum');
+    expect(modesCat?.satisfied).toBe(false);
+    expect(modesCat?.hint).toContain('v_toggle_quantum_mode');
+
+    // Also verify opposite partial case: Spacebrake bound without Boost
+    const brakeOnlyDoc: ActionMapsDocument = {
+      version: 1,
+      profileName: 'brake_only',
+      devices: [],
+      actionMaps: {
+        spaceship_movement: {
+          name: 'spaceship_movement',
+          actions: {
+            v_space_brake: {
+              name: 'v_space_brake',
+              inputs: [{ input: 'js1_button2', devicePrefix: 'js1', hardwareKey: 'button2', bindType: 'rebind' }]
+            }
+          }
+        }
+      }
+    };
+    const brakeOnlyReadiness = evaluateRigReadiness(brakeOnlyDoc);
+    expect(brakeOnlyReadiness.categories.find(c => c.id === 'boost_brake')?.hint).toContain(
+      'Boost / Afterburner (v_afterburner)'
+    );
+  });
 });
