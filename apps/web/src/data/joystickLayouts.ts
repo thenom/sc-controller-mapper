@@ -9,6 +9,7 @@ export type JoystickLayoutId =
   | 'vkb-gladiator-evo-r'
   | 'vkb-gladiator-evo-l'
   | 'vkb-gladiator-evo-omni'
+  | 'vkb-gladiator-evo-omni-r'
   | 'virpil-alpha-right'
   | 'virpil-alpha-left'
   | 'warthog-stick'
@@ -89,18 +90,24 @@ export interface DeviceTemplateMatch {
 
 /**
  * Helper to create VKB Gladiator NXT EVO Space Combat Edition (SCG Premium) controls
- * for Right, Left, and Omni-Throttle (OTA Left) variants using exact real-photo anchor coordinates.
+ * for Right, Left, Omni-Throttle Left (OTA-L), and Omni-Throttle Right (OTA-R) variants
+ * using exact real-photo anchor coordinates.
  */
-function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout[] {
+function buildVkbEvoControls(
+  variant: 'right' | 'left' | 'omni-left' | 'omni-right'
+): ControlCallout[] {
   const isRight = variant === 'right';
-  const isOmni = variant === 'omni';
-  const sidePrefix = isRight ? 'R' : 'L';
+  const isOmniRight = variant === 'omni-right';
+  const isOmniLeft = variant === 'omni-left';
+  const isOmni = isOmniLeft || isOmniRight;
+  const sidePrefix = isRight || isOmniRight ? 'R' : 'L';
 
   // On real VKB photos:
   // - Right stick faces left-front -> thumb/face controls on LEFT rail, outer/head hats on RIGHT rail
-  // - Left & Omni-Throttle sticks face right-front -> outer/head hats on LEFT rail, thumb/face controls on RIGHT rail
-  const faceRail: CalloutRail = isRight ? 'left' : 'right';
-  const outerRail: CalloutRail = isRight ? 'right' : 'left';
+  // - Left & Omni-Left sticks face right-front -> outer/head hats on LEFT rail, thumb/face controls on RIGHT rail
+  // - Omni-Right faces left-front with triggers on right edge -> face hats/buttons on LEFT rail, triggers/B1/D1/gimbal on RIGHT rail
+  const faceRail: CalloutRail = isRight || isOmniRight ? 'left' : 'right';
+  const outerRail: CalloutRail = isRight || isOmniRight ? 'right' : 'left';
 
   const anchors = isRight
     ? {
@@ -119,7 +126,24 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
         baseT1: { x: 75.5, y: 79.0 },
         baseSw1: { x: 81.0, y: 78.5 }
       }
-    : isOmni
+    : isOmniRight
+      ? {
+          hatA4: { x: 48.0, y: 9.5 },
+          hatA1: { x: 41.0, y: 17.0 },
+          hatA3: { x: 47.0, y: 17.5 },
+          btnA2: { x: 43.5, y: 24.5 },
+          hatC1: { x: 47.0, y: 34.0 },
+          btnB1: { x: 63.5, y: 13.5 },
+          rapidTrigger: { x: 63.0, y: 22.5 },
+          mainTrigger: { x: 63.5, y: 26.5 },
+          btnD1: { x: 73.5, y: 37.5 },
+          gimbalAxes: { x: 53.0, y: 62.5 },
+          baseSw1: { x: 26.5, y: 76.5 },
+          baseT1: { x: 33.5, y: 78.5 },
+          baseEn1: { x: 41.0, y: 81.0 },
+          baseButtons: { x: 39.5, y: 68.5 }
+        }
+    : isOmniLeft
       ? {
           hatA1: { x: 78.0, y: 23.5 },
           btnA2: { x: 72.0, y: 27.5 },
@@ -161,7 +185,7 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       controlType: 'hat8',
       anchor: anchors.hatA1,
       rail: faceRail,
-      order: 1,
+      order: isOmniRight ? 2 : 1,
       slots: [
         { label: 'Up', shortTag: '↑', matchKeys: ['hat1_up'], primaryCode: 'hat1_up' },
         { label: 'Right', shortTag: '→', matchKeys: ['hat1_right'], primaryCode: 'hat1_right' },
@@ -179,7 +203,7 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       controlType: 'button',
       anchor: anchors.btnA2,
       rail: faceRail,
-      order: 2,
+      order: isOmniRight ? 4 : 2,
       slots: [{ label: 'Press', shortTag: 'B3', matchKeys: ['button3'], primaryCode: 'button3' }]
     },
     {
@@ -188,8 +212,8 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       subtitle: 'Buttons 21–22',
       controlType: 'trigger',
       anchor: anchors.rapidTrigger,
-      rail: faceRail,
-      order: 3,
+      rail: isOmniRight ? 'right' : faceRail,
+      order: isOmniRight ? 2 : 3,
       slots: [
         { label: 'Push Up', shortTag: 'B21', matchKeys: ['button21'], primaryCode: 'button21' },
         { label: 'Pull Down', shortTag: 'B22', matchKeys: ['button22'], primaryCode: 'button22' }
@@ -201,8 +225,8 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       subtitle: 'Dual-Stage (B1–B2)',
       controlType: 'trigger',
       anchor: anchors.mainTrigger,
-      rail: faceRail,
-      order: 4,
+      rail: isOmniRight ? 'right' : faceRail,
+      order: isOmniRight ? 3 : 4,
       slots: [
         { label: 'Stage 1', shortTag: 'B1', matchKeys: ['button1'], primaryCode: 'button1' },
         { label: 'Stage 2', shortTag: 'B2', matchKeys: ['button2'], primaryCode: 'button2' }
@@ -230,8 +254,8 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       subtitle: 'Button 5',
       controlType: 'button',
       anchor: anchors.btnD1,
-      rail: faceRail,
-      order: 6,
+      rail: isOmniRight ? 'right' : faceRail,
+      order: isOmniRight ? 4 : 6,
       slots: [{ label: 'Press', shortTag: 'B5', matchKeys: ['button5'], primaryCode: 'button5' }]
     },
     {
@@ -250,8 +274,8 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       subtitle: 'Upper Head (B11–B15)',
       controlType: 'hat4',
       anchor: anchors.hatA4,
-      rail: outerRail,
-      order: 2,
+      rail: isOmniRight ? 'left' : outerRail,
+      order: isOmniRight ? 1 : 2,
       slots: [
         { label: 'Up', shortTag: '↑', matchKeys: ['button11'], primaryCode: 'button11' },
         { label: 'Right', shortTag: '→', matchKeys: ['button12'], primaryCode: 'button12' },
@@ -266,7 +290,7 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       subtitle: 'Middle Head (B6–B10)',
       controlType: 'hat4',
       anchor: anchors.hatA3,
-      rail: outerRail,
+      rail: isOmniRight ? 'left' : outerRail,
       order: 3,
       slots: [
         { label: 'Up', shortTag: '↑', matchKeys: ['button6'], primaryCode: 'button6' },
@@ -283,7 +307,7 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
       controlType: 'axis',
       anchor: anchors.gimbalAxes,
       rail: outerRail,
-      order: 4,
+      order: isOmniRight ? 5 : 4,
       slots: [
         { label: 'X Axis (Roll / Lat)', shortTag: 'X', matchKeys: ['x', 'roll'], primaryCode: 'x' },
         { label: 'Y Axis (Pitch / Fwd)', shortTag: 'Y', matchKeys: ['y', 'pitch'], primaryCode: 'y' },
@@ -346,11 +370,33 @@ function buildVkbEvoControls(variant: 'right' | 'left' | 'omni'): ControlCallout
 }
 
 export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
-  // NOTE: Omni-Throttle is checked BEFORE standard Left stick because both share VID 231D / PID 0201
+  // NOTE: Omni-Throttle Right & Left are checked BEFORE standard Right/Left sticks because they can share VID 231D / PID 0200/0201
+  {
+    id: 'vkb-gladiator-evo-omni-r',
+    name: 'VKB Gladiator NXT EVO Omni-Throttle Right (OTA-R)',
+    shortName: 'VKB EVO Omni Right (OTA)',
+    manufacturer: 'VKB',
+    category: 'omni-throttle',
+    hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
+    handedness: 'right',
+    defaultProductName: 'VKBsim Gladiator EVO R OTA {3200231D-0000-0000-0000-504944564944}',
+    description: 'Right-hand Space Combat Grip mounted on the 45° angled Omni-Throttle Adapter for left-handed pilots or dual-OTA setups.',
+    imageUrl: '/images/hardware/vkb-gladiator-evo-omni-r.png',
+    imageAspectRatio: '1 / 1',
+    vidPids: [{ vid: '231d', pid: '3200' }],
+    namePatterns: [
+      /vkb.*gladiator.*(omni|ota|\bot\b).*\b(r|right)\b/i,
+      /vkb.*gladiator.*\b(r|right)\b.*(omni|ota|\bot\b)/i,
+      /gladiator.*evo.*(omni|ota|\bot\b).*\b(r|right)\b/i,
+      /gladiator.*evo.*\b(r|right)\b.*(omni|ota|\bot\b)/i,
+      /vkb.*omni[\s-]*throttle.*\b(r|right)\b/i
+    ],
+    controls: buildVkbEvoControls('omni-right')
+  },
   {
     id: 'vkb-gladiator-evo-omni',
-    name: 'VKB Gladiator NXT EVO Omni-Throttle (OTA)',
-    shortName: 'VKB EVO Omni (OTA)',
+    name: 'VKB Gladiator NXT EVO Omni-Throttle Left (OTA-L)',
+    shortName: 'VKB EVO Omni Left (OTA)',
     manufacturer: 'VKB',
     category: 'omni-throttle',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
@@ -359,14 +405,14 @@ export const JOYSTICK_VISUAL_TEMPLATES: JoystickVisualTemplate[] = [
     description: 'Left-hand Space Combat Grip mounted on the 45° angled Omni-Throttle Adapter for 6DOF strafe control.',
     imageUrl: '/images/hardware/vkb-gladiator-evo-omni.png',
     imageAspectRatio: '1 / 1',
-    vidPids: [],
+    vidPids: [{ vid: '231d', pid: '3201' }],
     namePatterns: [
       /vkb.*gladiator.*(omni|ota|\bot\b)/i,
       /gladiator.*evo.*(omni|ota|\bot\b)/i,
       /vkb.*omni[\s-]*throttle/i,
       /omni[\s-]*throttle.*vkb/i
     ],
-    controls: buildVkbEvoControls('omni')
+    controls: buildVkbEvoControls('omni-left')
   },
   {
     id: 'vkb-gladiator-evo-r',

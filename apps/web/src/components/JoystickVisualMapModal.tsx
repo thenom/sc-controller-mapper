@@ -1059,7 +1059,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         {/* Footer */}
         <div className="visual-map-footer px-4 sm:px-6 py-2.5 bg-[#0a101d] border-t border-[#2d415f] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#64748b] shrink-0">
           <span>
-            Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni OTA) · VIRPIL Constellation ALPHA (R / L) · Thrustmaster Warthog &amp; T.16000M / TWCS · Logitech X56 · Saitek Rudder Pedals · Hardware photos: EDRefCard (MIT)
+            Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni L &amp; R) · VIRPIL Constellation ALPHA (R / L) · Thrustmaster Warthog &amp; T.16000M / TWCS · Logitech X56 · Saitek Rudder Pedals · Hardware photos: EDRefCard (MIT)
           </span>
           <button
             type="button"

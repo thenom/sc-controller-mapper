@@ -214,7 +214,12 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
     role: 'flight-primary',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     preferredVariantId: 'vkb-gladiator-evo-r',
-    compatibleVariantIds: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
+    compatibleVariantIds: [
+      'vkb-gladiator-evo-r',
+      'vkb-gladiator-evo-l',
+      'vkb-gladiator-evo-omni',
+      'vkb-gladiator-evo-omni-r'
+    ],
     source: 'verified-starter',
     status: 'complete',
     author: 'SCBind Verified Starter',
@@ -261,7 +266,12 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
     role: 'flight-primary-pedals',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     preferredVariantId: 'vkb-gladiator-evo-r',
-    compatibleVariantIds: ['vkb-gladiator-evo-r', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-omni'],
+    compatibleVariantIds: [
+      'vkb-gladiator-evo-r',
+      'vkb-gladiator-evo-l',
+      'vkb-gladiator-evo-omni',
+      'vkb-gladiator-evo-omni-r'
+    ],
     source: 'verified-starter',
     status: 'complete',
     author: 'SCBind Verified Starter',
@@ -296,7 +306,12 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
     role: 'throttle-6dof',
     hardwareFamily: 'vkb-gladiator-nxt-evo-scg',
     preferredVariantId: 'vkb-gladiator-evo-omni',
-    compatibleVariantIds: ['vkb-gladiator-evo-omni', 'vkb-gladiator-evo-l', 'vkb-gladiator-evo-r'],
+    compatibleVariantIds: [
+      'vkb-gladiator-evo-omni',
+      'vkb-gladiator-evo-omni-r',
+      'vkb-gladiator-evo-l',
+      'vkb-gladiator-evo-r'
+    ],
     source: 'verified-starter',
     status: 'complete',
     author: 'SCBind Verified Starter',
@@ -361,7 +376,7 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
         label: 'Omni-Throttle 45° Vertical Twist Inversion',
         description:
           'Inverts Twist Z vertical strafe so rotating the 45° OTA grip backward/upward lifts the ship upward naturally.',
-        applicableVariants: ['vkb-gladiator-evo-omni'],
+        applicableVariants: ['vkb-gladiator-evo-omni', 'vkb-gladiator-evo-omni-r'],
         inversionOverrides: {
           flight_strafe_vertical: true,
           flight_strafe_longitudinal: false

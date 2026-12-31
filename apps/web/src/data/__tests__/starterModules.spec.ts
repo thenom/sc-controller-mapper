@@ -53,6 +53,7 @@ describe('Verified Starter Controller Modules', () => {
     const strafeMod = STARTER_CONTROLLER_MODULES.find(m => m.id === 'starter-vkb-evo-l-omni-6dof')!;
     expect(strafeMod.name).not.toMatch(/\b(left|right|omni)\b/i);
     expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-omni')).toBe('exact');
+    expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-omni-r')).toBe('same-family');
     expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-l')).toBe('same-family');
     expect(getHardwareFamilyCompatibility(strafeMod, 'vkb-gladiator-evo-r')).toBe('same-family');
     expect(getHardwareFamilyCompatibility(strafeMod, 'warthog-throttle')).toBe('incompatible');

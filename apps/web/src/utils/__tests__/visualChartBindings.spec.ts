@@ -12,13 +12,14 @@ import {
 } from '../visualChartBindings';
 
 describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
-  it('registers all 12 visual hardware templates', () => {
+  it('registers all 13 visual hardware templates', () => {
     const ids = JOYSTICK_VISUAL_TEMPLATES.map(t => t.id);
     expect(ids).toEqual(
       expect.arrayContaining([
         'vkb-gladiator-evo-r',
         'vkb-gladiator-evo-l',
         'vkb-gladiator-evo-omni',
+        'vkb-gladiator-evo-omni-r',
         'virpil-alpha-right',
         'virpil-alpha-left',
         'warthog-stick',
@@ -30,7 +31,7 @@ describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
         'saitek-rudder-pedals'
       ])
     );
-    expect(JOYSTICK_VISUAL_TEMPLATES).toHaveLength(12);
+    expect(JOYSTICK_VISUAL_TEMPLATES).toHaveLength(13);
   });
 
   it('auto-matches VIRPIL Constellation ALPHA (Right & Left), T.16000M FCS, TWCS Throttle, and X56 Stick & Throttle', () => {
@@ -114,6 +115,14 @@ describe('joystickLayouts & matchDeviceToVisualTemplate', () => {
     });
     expect(omniOt?.template.id).toBe('vkb-gladiator-evo-omni');
     expect(omniOt?.matchReason).toBe('name');
+
+    const omniRight = matchDeviceToVisualTemplate({
+      productName: 'VKBsim Gladiator EVO R OTA {3200231D-0000-0000-0000-504944564944}',
+      displayName: 'VKBsim Gladiator EVO OT R',
+      vidPid: { vid: '231d', pid: '3200' }
+    });
+    expect(omniRight?.template.id).toBe('vkb-gladiator-evo-omni-r');
+    expect(omniRight?.matchReason).toBe('name');
   });
 
   it('auto-matches Warthog Stick, Warthog Throttle, and Saitek Rudder Pedals by name and VID:PID', () => {

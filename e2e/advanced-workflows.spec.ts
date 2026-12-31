@@ -321,7 +321,7 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await page.getByTestId('tab-rig-combiner').click();
     await page.getByTestId('recipe-recipe-vkb-hosas-omni').click();
     await page.getByTestId('load-combined-rig-btn').click();
-    await expect(page.getByTestId('open-visual-map-js2')).toContainText('VKB EVO Omni (OTA)');
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('VKB EVO Omni Left (OTA)');
     await page.getByTestId('open-visual-map-js2').click();
     await expect(modal.locator('img[src="/images/hardware/vkb-gladiator-evo-omni.png"]')).toBeVisible();
     await page.keyboard.press('Escape');
