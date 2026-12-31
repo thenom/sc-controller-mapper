@@ -1,10 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ErgonomicsFlag } from '../ErgonomicsFlag';
 import type { ErgonomicsReport } from '../../utils/ergonomicsEvaluator';
 
 describe('ErgonomicsFlag', () => {
-  it('renders green flag pill and opens/closes guidelines popover on hover and click', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('renders green flag pill and portals popover to document.body above glass panels', () => {
+    vi.useFakeTimers();
     const goodReport: ErgonomicsReport = {
       status: 'good',
       tips: [],
@@ -17,18 +22,38 @@ describe('ErgonomicsFlag', () => {
     expect(btn.textContent).toContain('Ergonomics ✓');
     expect(screen.queryByTestId('good-flag-popover')).toBeNull();
 
-    // Hover opens popover
+    // Hover opens portaled popover in document.body with top-layer z-index
     fireEvent.mouseEnter(btn.parentElement!);
-    expect(screen.getByTestId('good-flag-popover')).toBeDefined();
+    const popover = screen.getByTestId('good-flag-popover');
+    expect(popover.parentElement).toBe(document.body);
+    expect(popover.style.position).toBe('fixed');
+    expect(popover.style.zIndex).toBe('9999');
     expect(screen.getByText(/HOTAS \/ HOSAS Ergonomics Look Solid/i)).toBeDefined();
     expect(screen.getByText(/All 24 mapped inputs/i)).toBeDefined();
 
-    // Mouse leave closes popover when not pinned
+    // Moving mouse into popover cancels scheduled close
     fireEvent.mouseLeave(btn.parentElement!);
+    fireEvent.mouseEnter(popover);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(screen.getByTestId('good-flag-popover')).toBeDefined();
+
+    // Leaving popover closes after short delay
+    fireEvent.mouseLeave(popover);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
     expect(screen.queryByTestId('good-flag-popover')).toBeNull();
 
-    // Click pins popover open, blur closes
+    // Click pins popover open, Escape closes it
     fireEvent.click(btn);
+    expect(screen.getByTestId('good-flag-popover')).toBeDefined();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('good-flag-popover')).toBeNull();
+
+    // Focus opens, blur closes
+    fireEvent.focus(btn);
     expect(screen.getByTestId('good-flag-popover')).toBeDefined();
     fireEvent.blur(btn);
     expect(screen.queryByTestId('good-flag-popover')).toBeNull();
@@ -68,5 +93,10 @@ describe('ErgonomicsFlag', () => {
     expect(popover.textContent).toContain('Ergonomics Suggestions (2)');
     expect(popover.textContent).toContain('Coolie Hat mixes Camera & View + Quantum & Scanning.');
     expect(popover.textContent).toContain('`v_eject` is bound to a single-tap press.');
+
+    // Repositioning on resize/scroll keeps popover visible cleanly
+    fireEvent.resize(window);
+    fireEvent.scroll(window);
+    expect(screen.getByTestId('tips-flag-popover')).toBeDefined();
   });
 });
