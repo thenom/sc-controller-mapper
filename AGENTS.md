@@ -214,7 +214,7 @@ Whenever authoring built-in Day-1 starter modules (`apps/web/src/data/starterMod
 4. **Overlap Handling on Combine**:
    - Combining modules across slots defaults overlapping actions to `<addbind>` (preserving every module's bindings) while surfacing explicit `Severity 1 (Warning)` diagnostics (`dual_axis_overlap` / `multi_device_action`) and one-click per-action single-slot overrides in `RigCombiner`.
 5. **Advisory HOTAS / HOSAS Ergonomics Guidelines (`ergonomicsEvaluator.ts`, `ErgonomicsFlag.tsx`)**:
-   - Surfaced as a lightweight Green/Amber hover/click flag in `RigCombiner`, `ExtractModuleModal`, and `JoystickVisualMapModal` (strictly advisory—never a Completeness Gate blocker).
+   - Surfaced as a lightweight Green/Amber hover/click flag in `WorkspaceBar` (live whole-cockpit feedback across all 4 tabs), `RigCombiner`, `ExtractModuleModal`, and `JoystickVisualMapModal` (strictly advisory—never a Completeness Gate blocker).
    - Built-in starter modules should align with all 6 guidelines:
      1. **Hat & Switch Coherence**: Keep each 4-way/5-way hat, rocker, or scroll wheel within a single functional domain (e.g., Targeting, Shields, Countermeasures, Landing, Power, or Missiles).
      2. **Hands-On-Grip Priority**: Avoid binding time-critical combat/flight controls to flight-stick base console buttons unless deliberately intended for the off-hand (e.g. T.16000M left base bank).

@@ -112,7 +112,7 @@ export const ErgonomicsFlag: React.FC<ErgonomicsFlagProps> = ({
               <p className="text-[#94a3b8] leading-snug">
                 These are soft usability guidelines—not hard rules. Personal preferences or off-hand reach are completely fine:
               </p>
-              <ul className="space-y-2">
+              <ul className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
                 {report.tips.map(tip => (
                   <li
                     key={tip.id}

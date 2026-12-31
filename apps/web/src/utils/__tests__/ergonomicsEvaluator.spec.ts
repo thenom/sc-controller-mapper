@@ -9,7 +9,8 @@ import {
   ERGONOMICS_GUIDELINES,
   classifyActionDomain,
   evaluateDeviceErgonomics,
-  evaluateModuleErgonomics
+  evaluateModuleErgonomics,
+  evaluateWorkspaceErgonomics
 } from '../ergonomicsEvaluator';
 import { STARTER_CONTROLLER_MODULES } from '../../data/starterModules';
 import { getVisualTemplateById } from '../../data/joystickLayouts';
@@ -239,5 +240,68 @@ describe('ergonomicsEvaluator', () => {
         expect(report.status, `Expected ${mod.id} to pass all ergonomics guidelines`).toBe('good');
       }
     }
+  });
+
+  it('evaluates whole-workspace ergonomics across multiple devices with device-scoped tip labels', () => {
+    expect(evaluateWorkspaceErgonomics(null, [])).toEqual({
+      status: 'good',
+      tips: [],
+      evaluatedActionCount: 0
+    });
+
+    const doc: ActionMapsDocument = {
+      version: '1',
+      profileName: 'WorkspaceMultiDevice',
+      devices: [],
+      actionMaps: {
+        spaceship_movement: {
+          name: 'spaceship_movement',
+          actions: {
+            v_pitch: { name: 'v_pitch', inputs: [makeBinding('y')] },
+            v_toggle_landing_system: {
+              name: 'v_toggle_landing_system',
+              inputs: [makeBinding('button4', { activationMode: 'press' })]
+            },
+            v_strafe_longitudinal: {
+              name: 'v_strafe_longitudinal',
+              inputs: [{ ...makeBinding('z'), input: 'js2_z', devicePrefix: 'js2' }]
+            }
+          }
+        },
+        spaceship_weapons: {
+          name: 'spaceship_weapons',
+          actions: {
+            v_attack_group1: {
+              name: 'v_attack_group1',
+              inputs: [{ ...makeBinding('button2'), input: 'js2_button2', devicePrefix: 'js2' }]
+            }
+          }
+        }
+      }
+    };
+
+    const report = evaluateWorkspaceErgonomics(doc, [
+      {
+        type: 'joystick',
+        instance: 1,
+        productName: 'VKBsim Gladiator EVO R',
+        displayName: 'VKBsim Gladiator EVO R',
+        inversions: {},
+        vidPid: { vid: '231d', pid: '0200' }
+      },
+      {
+        type: 'joystick',
+        instance: 2,
+        productName: 'TWCS Throttle',
+        displayName: 'TWCS Throttle',
+        inversions: {},
+        vidPid: { vid: '044f', pid: 'b687' }
+      }
+    ]);
+
+    expect(report.status).toBe('tips');
+    expect(report.evaluatedActionCount).toBe(4);
+    expect(report.tips.some(t => t.controlTitle?.includes('js1 · VKBsim Gladiator EVO R'))).toBe(true);
+    expect(report.tips.some(t => t.controlTitle?.includes('js2 · TWCS Throttle'))).toBe(true);
   });
 });

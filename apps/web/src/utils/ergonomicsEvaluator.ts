@@ -6,10 +6,12 @@ import type {
 } from '@sc-mapping/shared-types';
 import {
   getVisualTemplateById,
+  matchDeviceToVisualTemplate,
   type ControlCallout,
   type JoystickLayoutId,
   type JoystickVisualTemplate
 } from '../data/joystickLayouts';
+import type { ResolvedJoystickDevice } from './devicePairing';
 
 export type ErgonomicsGuidelineId =
   | 'hat-coherence'
@@ -566,4 +568,70 @@ export function evaluateDeviceErgonomics(
   }
 
   return evaluateBindingsErgonomics(bindings, template, role);
+}
+
+function inferDeviceRole(
+  doc: ActionMapsDocument,
+  jsInstance: number,
+  template: JoystickVisualTemplate | null
+): ControllerRoleId | undefined {
+  if (template?.category === 'pedals') return 'pedals-yaw';
+  if (template?.category === 'throttle' || template?.category === 'omni-throttle') {
+    return 'throttle-6dof';
+  }
+
+  const targetPrefix = `js${jsInstance}`;
+  let hasPitchOrRoll = false;
+  let hasLongitudinalStrafe = false;
+  for (const grp of Object.values(doc.actionMaps)) {
+    for (const action of Object.values(grp.actions)) {
+      const boundHere = action.inputs.some(i => i.devicePrefix === targetPrefix && i.hardwareKey);
+      if (!boundHere) continue;
+      if (action.name === 'v_pitch' || action.name === 'v_roll') hasPitchOrRoll = true;
+      if (action.name === 'v_strafe_longitudinal') hasLongitudinalStrafe = true;
+    }
+  }
+
+  if (hasPitchOrRoll && !hasLongitudinalStrafe) return 'flight-primary';
+  if (hasLongitudinalStrafe && !hasPitchOrRoll) return 'throttle-6dof';
+  return undefined;
+}
+
+/**
+ * Evaluates ergonomic guidelines across every joystick device in the Active Workspace
+ * so pilots get continuous, whole-cockpit feedback across all 4 tabs.
+ */
+export function evaluateWorkspaceErgonomics(
+  doc: ActionMapsDocument | null,
+  devices: ResolvedJoystickDevice[]
+): ErgonomicsReport {
+  if (!doc || devices.length === 0) {
+    return { status: 'good', tips: [], evaluatedActionCount: 0 };
+  }
+
+  const allTips: ErgonomicsTip[] = [];
+  let totalEvaluated = 0;
+
+  for (const dev of devices) {
+    const match = matchDeviceToVisualTemplate(dev);
+    const template = match?.template ?? null;
+    const inferredRole = inferDeviceRole(doc, dev.instance, template);
+    const devReport = evaluateDeviceErgonomics(doc, dev.instance, template, inferredRole);
+    totalEvaluated += devReport.evaluatedActionCount;
+
+    const deviceTag = `js${dev.instance} · ${dev.displayName || dev.productName || 'Joystick'}`;
+    for (const tip of devReport.tips) {
+      allTips.push({
+        ...tip,
+        id: `js${dev.instance}-${tip.id}`,
+        controlTitle: tip.controlTitle ? `${deviceTag} · ${tip.controlTitle}` : deviceTag
+      });
+    }
+  }
+
+  return {
+    status: allTips.length === 0 ? 'good' : 'tips',
+    tips: allTips,
+    evaluatedActionCount: totalEvaluated
+  };
 }

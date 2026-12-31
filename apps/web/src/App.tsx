@@ -35,6 +35,7 @@ import { ExtractModuleModal } from './components/ExtractModuleModal';
 import { WorkspaceBar } from './components/WorkspaceBar';
 import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
 import { validateProfileName } from './utils/profileNameValidation';
+import { evaluateWorkspaceErgonomics } from './utils/ergonomicsEvaluator';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
@@ -296,6 +297,10 @@ export const App: React.FC = () => {
   const joystickDevices = useMemo<ResolvedJoystickDevice[]>(() => {
     return resolveDocumentJoysticks(doc);
   }, [doc]);
+
+  const workspaceErgonomics = useMemo(() => {
+    return evaluateWorkspaceErgonomics(doc, joystickDevices);
+  }, [doc, joystickDevices]);
 
   const visualMapDevice = useMemo<ResolvedJoystickDevice | null>(() => {
     if (combinerVisualPreview) return combinerVisualPreview.device;
@@ -905,6 +910,7 @@ export const App: React.FC = () => {
         joystickCount={joystickDevices.length}
         totalActionsCount={totalActionsCount}
         conflictReport={conflictReport}
+        ergonomicsReport={workspaceErgonomics}
         activeTab={activeTab}
         onRenameWorkspace={handleRenameWorkspace}
         onClearWorkspace={handleClearWorkspace}

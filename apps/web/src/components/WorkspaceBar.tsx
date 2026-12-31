@@ -11,6 +11,8 @@ import {
   X
 } from 'lucide-react';
 import { validateProfileName } from '../utils/profileNameValidation';
+import type { ErgonomicsReport } from '../utils/ergonomicsEvaluator';
+import { ErgonomicsFlag } from './ErgonomicsFlag';
 
 interface WorkspaceBarProps {
   doc: ActionMapsDocument | null;
@@ -18,6 +20,7 @@ interface WorkspaceBarProps {
   joystickCount: number;
   totalActionsCount: number;
   conflictReport: ConflictReport | null;
+  ergonomicsReport?: ErgonomicsReport | null;
   activeTab: 'matrix' | 'inspector' | 'conflicts' | 'combiner';
   onRenameWorkspace: (nextName: string) => void;
   onClearWorkspace: () => void;
@@ -32,6 +35,7 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
   joystickCount,
   totalActionsCount,
   conflictReport,
+  ergonomicsReport,
   activeTab,
   onRenameWorkspace,
   onClearWorkspace,
@@ -214,6 +218,16 @@ export const WorkspaceBar: React.FC<WorkspaceBarProps> = ({
               {conflictCount}
             </strong>
           </button>
+          {ergonomicsReport && ergonomicsReport.evaluatedActionCount > 0 && (
+            <>
+              <span>•</span>
+              <ErgonomicsFlag
+                report={ergonomicsReport}
+                align="right"
+                testId="workspace-ergonomics-flag"
+              />
+            </>
+          )}
         </div>
       </div>
     </div>
