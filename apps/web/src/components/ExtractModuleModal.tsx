@@ -30,6 +30,8 @@ import {
   evaluateModuleCompleteness,
   serializeModuleToJson
 } from '../utils/moduleCatalogProvider';
+import { evaluateModuleErgonomics } from '../utils/ergonomicsEvaluator';
+import { ErgonomicsFlag } from './ErgonomicsFlag';
 
 interface ExtractModuleModalProps {
   isOpen: boolean;
@@ -128,6 +130,11 @@ export const ExtractModuleModal: React.FC<ExtractModuleModalProps> = ({
     if (!candidateModule) return null;
     return evaluateModuleCompleteness(candidateModule);
   }, [candidateModule]);
+
+  const ergonomicsReport = useMemo(() => {
+    if (!candidateModule) return null;
+    return evaluateModuleErgonomics(candidateModule, preferredVariantId);
+  }, [candidateModule, preferredVariantId]);
 
   const extractedBindingCount = useMemo(() => {
     if (!candidateModule) return 0;
@@ -330,6 +337,12 @@ export const ExtractModuleModal: React.FC<ExtractModuleModalProps> = ({
                     >
                       {validation.passed ? 'Passes — Complete Module' : 'Local Draft Only'}
                     </span>
+                    {ergonomicsReport && (
+                      <ErgonomicsFlag
+                        report={ergonomicsReport}
+                        testId="extract-ergonomics-flag"
+                      />
+                    )}
                   </div>
                   <p className="text-[11px] text-[#94a3b8] mt-0.5">
                     Requires ≥ {validation.requiredThresholdPercent}% role coverage, core safety controls, 100% valid SC catalog actions &amp; DirectInput keys, and 0 Fatal conflicts.

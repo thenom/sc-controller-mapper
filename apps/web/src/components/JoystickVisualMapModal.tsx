@@ -38,6 +38,8 @@ import {
   type PopulatedControlCallout
 } from '../utils/visualChartBindings';
 import type { ResolvedJoystickDevice } from '../utils/devicePairing';
+import { evaluateDeviceErgonomics } from '../utils/ergonomicsEvaluator';
+import { ErgonomicsFlag } from './ErgonomicsFlag';
 
 export interface JoystickVisualMapModalProps {
   isOpen: boolean;
@@ -186,6 +188,11 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
     }
     return buildVisualChartBindings(doc, device.instance, template, conflictReport);
   }, [doc, device, template, conflictReport]);
+
+  const ergonomicsReport = useMemo(() => {
+    if (!doc || !device) return null;
+    return evaluateDeviceErgonomics(doc, device.instance, template);
+  }, [doc, device, template]);
 
   // Filter callouts by unbound toggle and category selection
   const visibleCallouts = useMemo(() => {
@@ -648,6 +655,14 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                   </strong>
                 </span>
                 <span className="visual-map-no-print">•</span>
+                {ergonomicsReport && (
+                  <span className="visual-map-no-print">
+                    <ErgonomicsFlag
+                      report={ergonomicsReport}
+                      testId="visual-map-ergonomics-flag"
+                    />
+                  </span>
+                )}
                 <span className="visual-map-no-print text-[#64748b]">
                   Hover a button or card to trace leader lines · Click any action to edit
                 </span>

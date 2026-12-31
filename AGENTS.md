@@ -213,6 +213,15 @@ Whenever authoring built-in Day-1 starter modules (`apps/web/src/data/starterMod
    - **NEVER** bundle or redistribute raw CIG-authored preset XMLs from `Data.p4k` (`Data/Libs/Config/Mappings/layout_*.xml`) in this public AGPL-3.0 repository. Built-in modules must be clean, original, catalog-verified layouts strictly aligned with verified hardware definitions in `joystickLayouts.ts`.
 4. **Overlap Handling on Combine**:
    - Combining modules across slots defaults overlapping actions to `<addbind>` (preserving every module's bindings) while surfacing explicit `Severity 1 (Warning)` diagnostics (`dual_axis_overlap` / `multi_device_action`) and one-click per-action single-slot overrides in `RigCombiner`.
+5. **Advisory HOTAS / HOSAS Ergonomics Guidelines (`ergonomicsEvaluator.ts`, `ErgonomicsFlag.tsx`)**:
+   - Surfaced as a lightweight Green/Amber hover/click flag in `RigCombiner`, `ExtractModuleModal`, and `JoystickVisualMapModal` (strictly advisory—never a Completeness Gate blocker).
+   - Built-in starter modules should align with all 6 guidelines:
+     1. **Hat & Switch Coherence**: Keep each 4-way/5-way hat, rocker, or scroll wheel within a single functional domain (e.g., Targeting, Shields, Countermeasures, Landing, Power, or Missiles).
+     2. **Hands-On-Grip Priority**: Avoid binding time-critical combat/flight controls to flight-stick base console buttons unless deliberately intended for the off-hand (e.g. T.16000M left base bank).
+     3. **Role Hand Separation**: Keep landing gear, ATC, doors, quantum engage, and Flight Ready on throttle/off-hand modules rather than the primary flight stick; keep primary weapon triggers off throttle/pedal modules.
+     4. **Primary Trigger Priority**: Reserve `button1` for high-frequency role actions (weapons on flight sticks; boost/brake/ping on 6DOF off-hand sticks).
+     5. **Paired Up/Down Polarity**: Pair opposite directions on rockers, encoders, and scroll wheels with symmetrical Increase/Decrease or Forward/Back steps.
+     6. **Destructive Action Guard**: Guard `v_eject`, `v_self_destruct`, `v_jettison_cargo`, and `player_suicide` with `hold`, `delayed_press`, `double_tap`, or a modifier chord.
 
 ---
 

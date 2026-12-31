@@ -37,12 +37,10 @@ function makeDraftModule(overrides: Partial<ControllerModule> = {}): ControllerM
             name: 'v_pitch',
             inputs: [
               {
-                raw: 'js1_y',
-                device: 'js',
-                deviceIndex: 1,
-                key: 'y',
-                bindType: 'rebind',
-                modifiers: []
+                input: 'js1_y',
+                devicePrefix: 'js1',
+                hardwareKey: 'y',
+                bindType: 'rebind'
               }
             ]
           }

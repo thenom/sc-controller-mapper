@@ -51,6 +51,8 @@ import {
   serializeModuleToJson
 } from '../utils/moduleCatalogProvider';
 import { validateProfileName } from '../utils/profileNameValidation';
+import { evaluateModuleErgonomics } from '../utils/ergonomicsEvaluator';
+import { ErgonomicsFlag } from './ErgonomicsFlag';
 
 export interface CombinerSlotDraft {
   uid: string;
@@ -563,6 +565,7 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                     (acc, grp) => acc + Object.keys(grp.actions).length,
                     0
                   );
+                  const ergonomicsReport = evaluateModuleErgonomics(mod, selectedVariant);
 
                   return (
                     <div
@@ -595,6 +598,10 @@ export const RigCombiner: React.FC<RigCombinerProps> = ({
                           <span className="text-[11px] text-[#8492a6] font-mono">
                             {bindingCount} actions
                           </span>
+                          <ErgonomicsFlag
+                            report={ergonomicsReport}
+                            testId={`slot-ergonomics-flag-js${slotState.slotInstance}`}
+                          />
                         </div>
 
                         <div className="flex items-center gap-1">

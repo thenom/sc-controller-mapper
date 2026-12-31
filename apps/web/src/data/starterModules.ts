@@ -74,12 +74,12 @@ const VKB_R_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_targeting', action: 'v_target_unlock', key: 'button8', activationMode: 'press' },
   { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_all_fwd', key: 'button9', activationMode: 'press' },
   { map: 'spaceship_targeting', action: 'v_target_lock_selected', key: 'button10', activationMode: 'press' },
-  // Hat A4 (Upper Head): Engineering Power Assignments + Missile Cycle
+  // Hat A4 (Upper Head): Engineering Power Assignments
   { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', key: 'button11', activationMode: 'press' },
   { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', key: 'button12', activationMode: 'press' },
   { map: 'spaceship_power', action: 'v_engineering_assignment_reset', key: 'button13', activationMode: 'press' },
   { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', key: 'button14', activationMode: 'press' },
-  { map: 'spaceship_missiles', action: 'v_weapon_increase_max_missiles', key: 'button15', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_power_throttle_max', key: 'button15', activationMode: 'press' },
   // Thumb Hat C1: Countermeasures
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch', key: 'button16', activationMode: 'press' },
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_burst_increase', key: 'button17', activationMode: 'press' },
@@ -130,15 +130,17 @@ const VIRPIL_ALPHA_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_noise_launch', key: 'button28', activationMode: 'press' },
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_burst_decrease', key: 'button29', activationMode: 'press' },
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch_panic', key: 'button25', activationMode: 'press' },
-  // Top 2-Way Switch (B18–B20) & Scroll Wheel (B21–B24): Power Assignments & Combat HUD
-  { map: 'spaceship_power', action: 'v_engineering_assignment_weapons_increase', key: 'button19', activationMode: 'press' },
-  { map: 'spaceship_power', action: 'v_engineering_assignment_shields_increase', key: 'button20', activationMode: 'press' },
+  // Top 2-Way Switch (B18–B20): Symmetrical Power Throttle Up/Down + Reset
+  { map: 'spaceship_power', action: 'v_power_throttle_up', key: 'button19', activationMode: 'press' },
+  { map: 'spaceship_power', action: 'v_power_throttle_down', key: 'button20', activationMode: 'press' },
   { map: 'spaceship_power', action: 'v_engineering_assignment_reset', key: 'button18', activationMode: 'press' },
+  // Brake Lever Switch (B31): ESP Combat Assist Toggle
+  { map: 'spaceship_movement', action: 'v_ifcs_toggle_esp', key: 'button31', activationMode: 'press' },
+  // Thumb Scroll Wheel (B21–B24): Coherent Missile Salvo & Cycling
   { map: 'spaceship_missiles', action: 'v_weapon_increase_max_missiles', key: 'button24', activationMode: 'press' },
-  { map: 'spaceship_power', action: 'v_engineering_assignment_engine_increase', key: 'button23', activationMode: 'press' },
-  { map: 'spaceship_movement', action: 'v_flight_advanced_hud_toggle', key: 'button21', activationMode: 'press' },
-  { map: 'spaceship_targeting', action: 'v_look_ahead_enable', key: 'button22', activationMode: 'press' },
-  { map: 'spaceship_movement', action: 'v_ifcs_toggle_esp', key: 'button31', activationMode: 'press' }
+  { map: 'spaceship_missiles', action: 'v_weapon_decrease_max_missiles', key: 'button23', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_cycle_missile_fwd', key: 'button21', activationMode: 'press' },
+  { map: 'spaceship_missiles', action: 'v_weapon_reset_max_missiles', key: 'button22', activationMode: 'press' }
 ];
 
 const T16000M_SHARED_COMBAT_SPECS: RawActionSpec[] = [
@@ -173,7 +175,7 @@ const X56_STICK_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_weapons', action: 'v_attack_group1', key: 'button1', activationMode: 'press' },
   { map: 'spaceship_missiles', action: 'v_weapon_toggle_launch_missile', key: 'button2', activationMode: 'press' },
   { map: 'spaceship_movement', action: 'v_master_mode_cycle', key: 'button3', activationMode: 'press' },
-  { map: 'spaceship_weapons', action: 'v_weapon_gimbals_state_toggle', key: 'button5', activationMode: 'press' },
+  { map: 'seat_general', action: 'v_toggle_missile_mode', key: 'button5', activationMode: 'press' },
   { map: 'spaceship_weapons', action: 'v_attack_group2', key: 'button6', activationMode: 'press' },
   // Thumb Ministick C: Cockpit Freelook
   { map: 'spaceship_view', action: 'v_view_yaw', key: 'rotx' },
@@ -189,10 +191,10 @@ const X56_STICK_SHARED_COMBAT_SPECS: RawActionSpec[] = [
   { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_hostile_fwd', key: 'button8', activationMode: 'press' },
   { map: 'spaceship_targeting', action: 'v_target_unlock', key: 'button9', activationMode: 'press' },
   { map: 'spaceship_targeting_advanced', action: 'v_target_cycle_all_fwd', key: 'button10', activationMode: 'press' },
-  // H2 Castle Hat (B11–B14): Countermeasures & Missile Mode
+  // H2 Castle Hat (B11–B14): Countermeasures
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch', key: 'button11', activationMode: 'press' },
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_noise_launch', key: 'button12', activationMode: 'press' },
-  { map: 'seat_general', action: 'v_toggle_missile_mode', key: 'button13', activationMode: 'press' },
+  { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_burst_increase', key: 'button13', activationMode: 'press' },
   { map: 'spaceship_defensive', action: 'v_weapon_countermeasure_decoy_launch_panic', key: 'button14', activationMode: 'press' }
 ];
 
@@ -488,14 +490,15 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       // China Hat: Missile Cycling
       { map: 'spaceship_missiles', action: 'v_weapon_cycle_missile_fwd', key: 'button11', activationMode: 'press' },
       { map: 'spaceship_missiles', action: 'v_weapon_cycle_missile_back', key: 'button12', activationMode: 'press' },
-      // Pinky Switch: Lights & Doors
-      { map: 'lights_controller', action: 'v_lights', key: 'button13', activationMode: 'press' },
-      { map: 'seat_general', action: 'v_toggle_all_doors', key: 'button14', activationMode: 'press' },
+      // Pinky Switch: Doors & Autoland (Landing / Exterior Utility)
+      { map: 'seat_general', action: 'v_toggle_all_doors', key: 'button13', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_autoland', key: 'button14', activationMode: 'delayed_press' },
       // Left Throttle Button (Red): Decoupled
       { map: 'spaceship_movement', action: 'v_ifcs_vector_decoupling_toggle', key: 'button15', activationMode: 'press' },
       // Base Panel Console Switches
       { map: 'spaceship_power', action: 'v_power_toggle', key: 'button16', activationMode: 'press' },
       { map: 'spaceship_power', action: 'v_power_toggle_thrusters', key: 'button18', activationMode: 'press' },
+      { map: 'lights_controller', action: 'v_lights', key: 'button19', activationMode: 'press' },
       { map: 'spaceship_general', action: 'v_flightready', key: 'button20', activationMode: 'press' },
       { map: 'spaceship_movement', action: 'v_toggle_landing_system', key: 'button21', activationMode: 'press' },
       { map: 'spaceship_movement', action: 'v_vtol_toggle', key: 'button22', activationMode: 'press' },
@@ -503,11 +506,12 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       { map: 'spaceship_power', action: 'v_power_toggle_weapons', key: 'button24', activationMode: 'press' },
       { map: 'spaceship_power', action: 'v_power_toggle_shields', key: 'button25', activationMode: 'press' },
       { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button26', activationMode: 'delayed_press' },
-      // Coolie Hat (POV Hat 1): View, Cruise, Master Mode NAV
-      { map: 'spaceship_view', action: 'v_view_cycle_fwd', key: 'hat1_up', activationMode: 'press' },
-      { map: 'spaceship_view', action: 'v_view_freelook_mode', key: 'hat1_down', activationMode: 'hold' },
+      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button27', activationMode: 'delayed_press' },
+      // Coolie Hat (POV Hat 1): Speed Limiter & Cruise Control
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_increment', key: 'hat1_up', activationMode: 'press' },
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_decrement', key: 'hat1_down', activationMode: 'press' },
       { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'hat1_left', activationMode: 'press' },
-      { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'hat1_right', activationMode: 'delayed_press' }
+      { map: 'spaceship_movement', action: 'v_ifcs_speed_limiter_toggle', key: 'hat1_right', activationMode: 'press' }
     ]),
     notes:
       'Pairs seamlessly with either a Warthog Stick or a VKB EVO Right stick. Forward throttle inversion is pre-set for Warthog Z-axis polarity.',
@@ -788,11 +792,11 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button8', activationMode: 'delayed_press' },
       { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button9', activationMode: 'press' },
       { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button10', activationMode: 'hold' },
-      // Lower Castle Hat (B11–B14): Power, Lights & Cruise
+      // Lower Castle Hat (B11–B14): Ship Power & Systems
       { map: 'spaceship_general', action: 'v_flightready', key: 'button11', activationMode: 'press' },
       { map: 'spaceship_power', action: 'v_power_toggle', key: 'button12', activationMode: 'press' },
       { map: 'lights_controller', action: 'v_lights', key: 'button13', activationMode: 'press' },
-      { map: 'spaceship_movement', action: 'v_ifcs_throttle_swap_mode', key: 'button14', activationMode: 'press' }
+      { map: 'spaceship_power', action: 'v_power_toggle_thrusters', key: 'button14', activationMode: 'press' }
     ]),
     notes:
       'Front rudder paddle (RotZ) is left unbound by default so it does not overlap stick twist or dedicated pedals; bind it to Roll or Yaw in the Binding Matrix if desired.',
@@ -1080,12 +1084,14 @@ export const STARTER_CONTROLLER_MODULES: ControllerModule[] = [
       { map: 'spaceship_movement', action: 'v_atc_request', key: 'button16', activationMode: 'press' },
       { map: 'seat_general', action: 'v_toggle_all_doors', key: 'button17', activationMode: 'press' },
       { map: 'spaceship_movement', action: 'v_autoland', key: 'button13', activationMode: 'delayed_press' },
-      // Center 4-Way Hat (B8–B12): Quantum, Master Mode, Scanning & Lights
+      // Center 4-Way Hat (B8–B12): Quantum, Master Mode, Scanning & Mining
       { map: 'spaceship_quantum', action: 'v_toggle_qdrive_engagement', key: 'button9', activationMode: 'delayed_press' },
       { map: 'spaceship_movement', action: 'v_master_mode_cycle_long', key: 'button10', activationMode: 'delayed_press' },
       { map: 'seat_general', action: 'v_toggle_scan_mode', key: 'button11', activationMode: 'press' },
       { map: 'spaceship_scanning', action: 'v_scanning_trigger_scan', key: 'button12', activationMode: 'hold' },
-      { map: 'lights_controller', action: 'v_lights', key: 'button8', activationMode: 'press' },
+      { map: 'seat_general', action: 'v_toggle_mining_mode', key: 'button8', activationMode: 'press' },
+      // Flip Trigger: Ship Headlights
+      { map: 'lights_controller', action: 'v_lights', key: 'button6', activationMode: 'press' },
       // Side 4-Way Thumb Hat (B25–B29): Flight Ready & Power Subsystems
       { map: 'spaceship_general', action: 'v_flightready', key: 'button26', activationMode: 'press' },
       { map: 'spaceship_power', action: 'v_power_toggle', key: 'button27', activationMode: 'press' },
