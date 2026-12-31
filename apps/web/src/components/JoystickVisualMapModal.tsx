@@ -38,6 +38,8 @@ import {
   type PopulatedControlCallout
 } from '../utils/visualChartBindings';
 import type { ResolvedJoystickDevice } from '../utils/devicePairing';
+import { evaluateDeviceErgonomics } from '../utils/ergonomicsEvaluator';
+import { ErgonomicsFlag } from './ErgonomicsFlag';
 
 export interface JoystickVisualMapModalProps {
   isOpen: boolean;
@@ -186,6 +188,11 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
     }
     return buildVisualChartBindings(doc, device.instance, template, conflictReport);
   }, [doc, device, template, conflictReport]);
+
+  const ergonomicsReport = useMemo(() => {
+    if (!doc || !device) return null;
+    return evaluateDeviceErgonomics(doc, device.instance, template);
+  }, [doc, device, template]);
 
   // Filter callouts by unbound toggle and category selection
   const visibleCallouts = useMemo(() => {
@@ -648,6 +655,14 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
                   </strong>
                 </span>
                 <span className="visual-map-no-print">•</span>
+                {ergonomicsReport && (
+                  <span className="visual-map-no-print">
+                    <ErgonomicsFlag
+                      report={ergonomicsReport}
+                      testId="visual-map-ergonomics-flag"
+                    />
+                  </span>
+                )}
                 <span className="visual-map-no-print text-[#64748b]">
                   Hover a button or card to trace leader lines · Click any action to edit
                 </span>
@@ -773,7 +788,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
             <div className="visual-map-no-print mb-4 px-3.5 py-2.5 rounded-lg bg-[rgba(255,183,0,0.08)] border border-[#ffb700]/35 flex items-start gap-2.5 text-xs text-[#cbd5e1]">
               <Info className="w-4 h-4 text-[#ffb700] shrink-0 mt-0.5" />
               <p className="text-[11px] leading-relaxed">
-                No Day-1 visual diagram automatically matched <strong className="text-white">{device.displayName}</strong>. Showing <strong className="text-[#00f0ff]">{template.name}</strong> — use the <em>Hardware Diagram</em> selector above to preview any supported device (VKB Gladiator NXT EVO R/L/Omni, Warthog Stick &amp; Throttle, Saitek Rudder Pedals).
+                No built-in visual diagram automatically matched <strong className="text-white">{device.displayName}</strong>. Showing <strong className="text-[#00f0ff]">{template.name}</strong> — use the <em>Hardware Diagram</em> selector above to preview any supported device (VKB Gladiator NXT EVO, VIRPIL Constellation ALPHA, Thrustmaster Warthog / T.16000M / TWCS, Logitech X56, Saitek Pedals).
               </p>
             </div>
           )}
@@ -1044,7 +1059,7 @@ export const JoystickVisualMapModal: React.FC<JoystickVisualMapModalProps> = ({
         {/* Footer */}
         <div className="visual-map-footer px-4 sm:px-6 py-2.5 bg-[#0a101d] border-t border-[#2d415f] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#64748b] shrink-0">
           <span>
-            Day-1 Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni OTA) · Thrustmaster HOTAS Warthog (Stick &amp; Throttle) · Saitek Rudder Pedals · Hardware photos: EDRefCard (MIT)
+            Supported Visual Hardware: VKB Gladiator NXT EVO (R / L / Omni L &amp; R) · VIRPIL Constellation ALPHA (R / L) · Thrustmaster Warthog &amp; T.16000M / TWCS · Logitech X56 · Saitek Rudder Pedals · Hardware photos: EDRefCard (MIT)
           </span>
           <button
             type="button"

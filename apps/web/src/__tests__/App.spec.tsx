@@ -9,6 +9,7 @@ describe('App Main Component', () => {
   let originalFetch: any;
 
   beforeEach(() => {
+    window.localStorage.clear();
     originalCreateObjectURL = URL.createObjectURL;
     originalRevokeObjectURL = URL.revokeObjectURL;
     originalFetch = global.fetch;
@@ -218,51 +219,45 @@ describe('App Main Component', () => {
     fireEvent.click(closeBtn);
   });
 
-  it('loads a sample preset XML successfully', async () => {
-    const sampleXml = `<?xml version="1.0"?>
-<ActionMaps version="1" profileName="sample_preset">
-  <options type="joystick" instance="1" Product="Sample Stick"/>
-  <actionmap name="spaceship_movement">
-    <action name="v_pitch"><rebind input="js1_pitch"/></action>
-  </actionmap>
-</ActionMaps>`;
-
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (url === '/game-data.json') {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ game_version: '4.10.196.36804', game_branch: 'sc-alpha-4.10.2' }) });
-      }
-      if (url.includes('/samples/')) {
-        return Promise.resolve({ ok: true, text: () => Promise.resolve(sampleXml) });
-      }
-      return Promise.reject(new Error('Unknown URL'));
-    });
-
+  it('manages the Active Workspace: renames, clears with confirmation, and reloads demo sample', () => {
     render(<App />);
 
-    const presetBtn = screen.getByText('Dual VKB EVO (HOSAS)');
-    fireEvent.click(presetBtn);
+    // Rename workspace inline (clearing to empty or invalid characters blocks Export XML with red validation error)
+    const nameInput = screen.getByTestId('workspace-name-input') as HTMLInputElement;
+    const exportBtn = screen.getByRole('button', { name: /Export XML/i }) as HTMLButtonElement;
+    expect(nameInput.value).toBe('dual_vkb_evo_scm');
+    expect(exportBtn.disabled).toBe(false);
 
-    await waitFor(() => {
-      expect(screen.getByText('Sample Stick')).toBeDefined();
-    });
+    fireEvent.change(nameInput, { target: { value: '' } });
+    expect(nameInput.value).toBe('');
+    expect(exportBtn.disabled).toBe(true);
+    expect(screen.getByTestId('workspace-name-error').textContent).toMatch(/Profile name is required/i);
+
+    fireEvent.change(nameInput, { target: { value: 'Bad Name / ?' } });
+    expect(exportBtn.disabled).toBe(true);
+    expect(screen.getByTestId('workspace-name-error').textContent).toMatch(/letters, numbers, underscores/i);
+
+    fireEvent.change(nameInput, { target: { value: 'My_Squadron_Rig' } });
+    expect(nameInput.value).toBe('My_Squadron_Rig');
+    expect(exportBtn.disabled).toBe(false);
+    expect(screen.queryByTestId('workspace-name-error')).toBeNull();
+
+    // Clear workspace (two-step confirmation)
+    fireEvent.click(screen.getByTestId('clear-workspace-btn'));
+    fireEvent.click(screen.getByTestId('confirm-clear-workspace-btn'));
+    expect(screen.getByTestId('workspace-source-badge').textContent).toBe('Blank Workspace');
+    expect((screen.getByTestId('workspace-name-input') as HTMLInputElement).value).toBe('Custom_Workspace');
+
+    // Reload demo sample
+    fireEvent.click(screen.getByTestId('reset-sample-workspace-btn'));
+    expect(screen.getByTestId('workspace-source-badge').textContent).toBe('Dual VKB EVO Sample');
+    expect((screen.getByTestId('workspace-name-input') as HTMLInputElement).value).toBe('dual_vkb_evo_scm');
   });
 
-  it('shows alert on sample preset fetch failure', async () => {
-    global.fetch = vi.fn().mockImplementation((url: string) => {
-      if (url === '/game-data.json') return Promise.resolve({ ok: false });
-      return Promise.resolve({ ok: false });
-    });
-
-    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  it('navigates directly to Rig Combiner from the Active Workspace bar', () => {
     render(<App />);
-
-    const presetBtn = screen.getByText('Thrustmaster T.16000M (HOTAS)');
-    fireEvent.click(presetBtn);
-
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith(expect.stringMatching(/Error loading preset/));
-    });
-    alertSpy.mockRestore();
+    fireEvent.click(screen.getByTestId('workspace-open-combiner-btn'));
+    expect(screen.getByTestId('rig-combiner-panel')).toBeDefined();
   });
 
   it('loads live game data from /game-data.json via Load Live Data button', async () => {

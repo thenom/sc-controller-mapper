@@ -255,15 +255,22 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
                   ? 'conflict-badge-warning'
                   : 'bg-[rgba(192,132,252,0.2)] text-[#c084fc] border border-[rgba(192,132,252,0.4)]';
 
+            const isMultiDeviceOverlap =
+              c.conflictType === 'dual_axis_overlap' || c.conflictType === 'multi_device_action';
+
             const badgeText = isObsoleteCollision
               ? 'Severity 2 (Obsolete Action Collision)'
               : isFatal
                 ? 'Severity 2 (Fatal)'
-                : isWarning
-                  ? 'Severity 1 (Warning)'
-                  : c.conflictType === 'deprecated'
-                    ? 'Obsolete (SC 3.23+)'
-                    : 'Redundant (Subsumed)';
+                : c.conflictType === 'dual_axis_overlap'
+                  ? 'Severity 1 (Dual Analog Axis)'
+                  : c.conflictType === 'multi_device_action'
+                    ? 'Severity 1 (Multi-Device <addbind>)'
+                    : isWarning
+                      ? 'Severity 1 (Warning)'
+                      : c.conflictType === 'deprecated'
+                        ? 'Obsolete (SC 3.23+)'
+                        : 'Redundant (Subsumed)';
 
             const sourceIsObsolete = Boolean(
               c.deprecatedAction && c.deprecatedAction.toLowerCase().includes(c.sourceAction.toLowerCase())
@@ -331,7 +338,9 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
                     <span className="text-xs text-[#8492a6] px-1">in</span>
 
                     <span className="text-xs font-mono text-[#e2e8f0] px-2 py-0.5 rounded bg-[#090d15] border border-[#2d415f]">
-                      {c.sourceContext} {c.conflictType === 'deprecated' ? '→' : '↔'} {c.targetContext}
+                      {isMultiDeviceOverlap
+                        ? c.sourceContext
+                        : `${c.sourceContext} ${c.conflictType === 'deprecated' ? '→' : '↔'} ${c.targetContext}`}
                     </span>
                   </div>
 
@@ -360,7 +369,7 @@ export const ConflictViewer: React.FC<ConflictViewerProps> = ({
                       )}
                       <ExternalLink className="w-3 h-3 opacity-70" />
                     </button>
-                    {c.conflictType !== 'deprecated' && (
+                    {c.conflictType !== 'deprecated' && !isMultiDeviceOverlap && (
                       <>
                         <span className="text-xs text-[#8492a6] px-1">vs</span>
                         <button

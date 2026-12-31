@@ -10,7 +10,8 @@ This project is a high-performance web-based Keybinding Management Suite designe
 4. **Hardware Listening & Browser-to-XML Pairing**: HTML5 Gamepad API listener (`useGamepadListener.ts`, `useBrowserGamepads.ts`, `devicePairing.ts`) that auto-matches distinct peripherals by VID/PID or product name and provides one-click "Identify / Press Button" pairing for identical dual sticks—ensuring physical presses emit the correct XML `jsX_` prefix instead of assuming `gamepad.index + 1 === jsX`.
 5. **Native Go Extraction Daemon (`sc-daemon`)**: Direct Zip64 central directory streamer and CryEngine cipher decryptor to extract default bindings and localization strings directly from Star Citizen's 90GB+ `Data.p4k` archive without high RAM consumption.
 6. **WebMCP Browser AI Agent Integration (`useWebMCP.ts`)**: Exposes 9 structured, JSON-Schema-typed tools on `document.modelContext` / `navigator.modelContext` so browser-embedded AI agents can audit conflicts, search the 50-map catalog, find unused stick buttons, re-index `jsX_` devices, and modify bindings client-side without fragile DOM scraping.
-7. **Interactive Visual Joystick Binding Charts (`JoystickVisualMapModal.tsx`, `joystickLayouts.ts`, `visualChartBindings.ts`)**: Per-device visual hardware binding diagrams accessible from every card in `DeviceRack`, featuring transparent real-hardware photography cutouts (and multi-section collages for dense throttles) with dynamically measured SVG leader lines pointing from physical buttons, triggers, hats, switches, and axes to color-coded Star Citizen bindings (Day-1 coverage: VKB Gladiator NXT EVO R/L/Omni OTA, Thrustmaster HOTAS Warthog Stick & Throttle, Saitek Pro Flight Rudder Pedals).
+7. **Interactive Visual Joystick Binding Charts (`JoystickVisualMapModal.tsx`, `joystickLayouts.ts`, `visualChartBindings.ts`)**: Per-device visual hardware binding diagrams accessible from every card in `DeviceRack`, featuring transparent real-hardware photography cutouts (and multi-section collages for dense throttles) with dynamically measured SVG leader lines pointing from physical buttons, triggers, hats, switches, and axes to color-coded Star Citizen bindings (13 hardware templates: VKB Gladiator NXT EVO R/L/Omni Left & Right OTA, VIRPIL Constellation ALPHA Right & Left, Thrustmaster HOTAS Warthog Stick & Throttle, Thrustmaster T.16000M FCS & TWCS Throttle, Logitech/Saitek X56 Rhino Stick & Dual Throttle, and Saitek Pro Flight Rudder Pedals).
+8. **Mix-and-Match Rig Combiner & Modular Role Profiles (`ProfileCombiner.ts`, `ModuleValidator.ts`, `RigCombiner.tsx`, `ExtractModuleModal.tsx`)**: Single-device normalized role modules (`js1_`) backed by electrical `hardwareFamily` equivalence (e.g., VKB EVO Left ↔ Omni-Throttle OTA with toggleable ergonomics/axis adaptations), live **Imported Workspace → Rig Combiner Sync** (auto-synced on XML import + 1-click `Sync Active Workspace`, surfacing imported sticks as `Custom (Imported)` slots so pilots can audit Flight Readiness, swap individual controllers for starter modules, or add newly acquired hardware while preserving keyboard/mouse/gamepad bindings and exact Windows DirectInput product strings), strict Completeness Gate enforcement (≥80% role coverage + core essentials, 100% live catalog & DirectInput validity, 0 Fatal conflicts; WIPs restricted to private Local Drafts), `<addbind>` overlap merging paired with `ConflictResolver` multi-device/dual-axis Warning diagnostics, and a pluggable `ModuleCatalogProvider` ready for Day-2 community storage.
 
 Detailed specifications, mathematical formulas, and cipher routines are documented in [docs/ARCHITECTURE_BLUEPRINT.md](docs/ARCHITECTURE_BLUEPRINT.md).
 
@@ -40,20 +41,20 @@ sc-mapping/
 │   ├── warthog_hotas_saitek_pedals.xml # Thrustmaster Warthog HOTAS + Saitek Rudder Pedals profile
 │   └── sample_global.ini         # Extracted localization tokens
 ├── packages/
-│   ├── shared-types/             # TypeScript AST interfaces, conflict models, hardware types
-│   │   └── src/                  # actionmaps.ts, conflicts.ts, hardware.ts, localization.ts
-│   ├── parser/                   # Non-destructive XML DOM Parser & Serializer (@xmldom/xmldom)
-│   │   └── src/                  # ActionMapsParser.ts, ActionMapsExporter.ts, CatalogManager.ts, LocalizationMerger.ts
-│   └── resolver/                 # Intelligent Conflict Detection Engine
-│       └── src/                  # ConflictResolver.ts, ExclusionMatrix.ts, TemporalEvaluator.ts, RedundancyEvaluator.ts
+│   ├── shared-types/             # TypeScript AST interfaces, conflict models, hardware & module types
+│   │   └── src/                  # actionmaps.ts, conflicts.ts, hardware.ts, localization.ts, modules.ts
+│   ├── parser/                   # Non-destructive XML DOM Parser, Serializer & Profile Combiner (@xmldom/xmldom)
+│   │   └── src/                  # ActionMapsParser.ts, ActionMapsExporter.ts, CatalogManager.ts, LocalizationMerger.ts, ProfileCombiner.ts
+│   └── resolver/                 # Intelligent Conflict Detection Engine & Module Completeness Gate
+│       └── src/                  # ConflictResolver.ts, ExclusionMatrix.ts, TemporalEvaluator.ts, RedundancyEvaluator.ts, ModuleValidator.ts
 ├── apps/
 │   └── web/                      # React 18 / Vite Web Application
 │       ├── public/               # images/hardware/* (transparent real-hardware PNG cutouts + ATTRIBUTION.md), data/, game-data.json, guides.html, privacy.html, sitemap.xml
 │       └── src/
-│           ├── components/       # DeviceRack.tsx, JoystickVisualMapModal.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
-│           ├── data/             # joystickLayouts.ts (extensible hardware visual chart registry), referralCodes.ts
+│           ├── components/       # WorkspaceBar.tsx, DeviceRack.tsx, RigCombiner.tsx, ExtractModuleModal.tsx, JoystickVisualMapModal.tsx, HardwareInspector.tsx, ConflictViewer.tsx, BindingTable.tsx, GuideOverlayModal.tsx, DomainArchitectureDiagram.tsx, etc.
+│           ├── data/             # joystickLayouts.ts (hardware visual chart & family registry), starterModules.ts (verified Day-1 role modules), referralCodes.ts
 │           ├── hooks/            # useGamepadListener.ts, useBrowserGamepads.ts, useWebMCP.ts
-│           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), visualChartBindings.ts, gamepadHatDecoder.ts
+│           ├── utils/            # devicePairing.ts (orphan discovery & VID/PID pairing), visualChartBindings.ts, gamepadHatDecoder.ts, moduleCatalogProvider.ts, profileNameValidation.ts
 │           └── App.tsx           # Main workspace UI
 ├── e2e/                          # Playwright End-to-End browser UX test suite
 │   ├── app-workflow.spec.ts      # Core user journey tests (presets, matrix, modals, XML export)
@@ -90,10 +91,11 @@ When modifying or extending this codebase, adhere to these domain invariants:
 ### C. Conflict Evaluation Pipeline & Priority Hierarchy
 Conflicts are rated across a 4-tier severity spectrum:
 - `Severity 0 (None)`: Non-overlapping operational contexts (e.g. `spaceship_movement` vs `player_input_onfoot`), mutually exclusive cockpit **Operator Modes** (`spaceship_weapons`, `spaceship_missiles`, `spaceship_mining`, `spaceship_salvage`, `spaceship_scanning`), mode toggles (`v_toggle_mining_mode` vs `v_toggle_salvage_mode`), or isolated Master Modes (`SCM` weapons vs `NAV` quantum spool).
-- `Severity 1 (Warning)`: Contextual overlap or latency penalty:
+- `Severity 1 (Warning)`: Contextual overlap, latency penalty, or multi-device action overlap:
   - *Rule A*: `double_tap` vs `press` (~250ms buffer latency).
   - *Rule B*: `multiTap="2"` vs `multiTap="1"` (~250ms buffer latency on single-tap while engine checks for double-tap; standard pattern for ATC / Target pins).
   - *Rule C*: `hold` vs `press` on non-destructive commands.
+  - *Multi-Device `<addbind>` Overlap*: `dual_axis_overlap` (same action bound to continuous analog axes across 2+ joysticks—warns about resting sensor drift / axis fighting) and `multi_device_action` (same action bound across 2+ joysticks via `<addbind>`—safe if intentional, e.g. redundant Spacebrake, or narrowable to one slot in Rig Combiner).
 - `Severity 2 (Fatal)`: Concurrent or destructive execution:
   - *Direct Action Collision*: Identical activation mode and tap count inside concurrent contexts.
   - *Rule C Escalation*: `hold` vs `press` sharing an input where one action is destructive (`v_eject`, `v_self_destruct`, `v_jettison_cargo`, `player_suicide`).
@@ -193,6 +195,33 @@ Whenever onboarding new controllers into `JoystickVisualMapModal` and `apps/web/
 6. **Registry Priority, Tests & Visual Inspection**:
    - Register the template in `apps/web/src/data/joystickLayouts.ts` with matching `imageAspectRatio`, USB `vidPids`, and `namePatterns` (placing specific variants such as Omni-Throttle `OTA` before shared-VID/PID base models).
    - Add/update unit tests (`visualChartBindings.spec.ts`, `JoystickVisualMapModal.spec.tsx`) and Playwright E2E checks (`e2e/app-workflow.spec.ts`), and visually inspect the rendered modal (including template switching) in a live browser at `1440x900`.
+
+### K. Modular Controller Profiles, Hardware Family Equivalence & Completeness Gate Standard
+Whenever authoring built-in Day-1 starter modules (`apps/web/src/data/starterModules.ts`) or accepting Day-2 community-contributed controller modules:
+1. **No Incomplete Published Modules (Completeness Gate)**:
+   - **NEVER** publish or ship incomplete, half-mapped, or stub controller modules in the starter or shared community library.
+   - Every published module MUST pass `validateControllerModule()` (`packages/resolver/src/ModuleValidator.ts`):
+     - **100% Catalog Action Validity**: Every action present must exist in the active `CatalogManager` (`sc_action_catalog.json`).
+     - **100% Verified DirectInput Validity**: Every input must use real Star Citizen DirectInput tokens (`x`, `y`, `z`, `rotx`, `roty`, `rotz`, `slider1–4`, `button1–128`, `hat1–4_*`—never synthetic placeholders like `js1_pitch`), and for registered hardware families must exist in `getValidHardwareKeysForFamily()`.
+     - **0 Fatal Conflicts**: `ConflictResolver.auditDocument()` on the normalized module must return `fatalCount === 0`.
+     - **≥ 80% Role Coverage (+ Core Safety Floor)**: Must cover at least 80% of the assigned role's functional checklist (allowing obscure actions/extra switches to remain unbound) while satisfying 100% of the role's core safety essentials (e.g., Pitch/Roll on a primary stick, Forward Strafe/Boost/Spacebrake on a throttle).
+   - **Local Drafts Only for Incomplete WIPs**: Modules below 80% coverage, missing core controls, or containing invalid/conflicting bindings may only be stored privately as **Local Drafts** (`status: 'draft'`, `source: 'local-draft'`)—never promoted to the shared/published catalog.
+2. **Hardware Family Equivalence vs. Physical Variants**:
+   - Separate electrical/DirectInput identity (`hardwareFamily`) from ergonomic form-factor variants (`preferredVariantId` / `compatibleVariantIds`). Identical underlying hardware (such as VKB Gladiator NXT EVO Right, Left, and Omni-Throttle OTA) shares role modules named by **Hardware Family + Role** (without baking `Left` / `Right` / `Omni` into the module name), lets the user assign their physical variant (`targetVariantId` / `targetProductName`) per slot, and uses toggleable `axisAdaptations` presets for angle/inversion ergonomics instead of duplicating profiles.
+   - Keep internal rollout terminology (e.g., "Day-1", "Day-2") out of user-facing UI copy—describe features simply as current capabilities.
+3. **No CIG Game-File Preset Redistribution**:
+   - **NEVER** bundle or redistribute raw CIG-authored preset XMLs from `Data.p4k` (`Data/Libs/Config/Mappings/layout_*.xml`) in this public AGPL-3.0 repository. Built-in modules must be clean, original, catalog-verified layouts strictly aligned with verified hardware definitions in `joystickLayouts.ts`.
+4. **Overlap Handling on Combine**:
+   - Combining modules across slots defaults overlapping actions to `<addbind>` (preserving every module's bindings) while surfacing explicit `Severity 1 (Warning)` diagnostics (`dual_axis_overlap` / `multi_device_action`) and one-click per-action single-slot overrides in `RigCombiner`.
+5. **Advisory HOTAS / HOSAS Ergonomics Guidelines (`ergonomicsEvaluator.ts`, `ErgonomicsFlag.tsx`)**:
+   - Surfaced as a lightweight Green/Amber hover/click flag in `WorkspaceBar` (live whole-cockpit feedback across all 4 tabs), `RigCombiner`, `ExtractModuleModal`, and `JoystickVisualMapModal` (strictly advisory—never a Completeness Gate blocker).
+   - Built-in starter modules should align with all 6 guidelines:
+     1. **Hat & Switch Coherence**: Keep each 4-way/5-way hat, rocker, or scroll wheel within a single functional domain (e.g., Targeting, Shields, Countermeasures, Landing, Power, or Missiles).
+     2. **Hands-On-Grip Priority**: Avoid binding time-critical combat/flight controls to flight-stick base console buttons unless deliberately intended for the off-hand (e.g. T.16000M left base bank).
+     3. **Role Hand Separation**: Keep landing gear, ATC, doors, quantum engage, and Flight Ready on throttle/off-hand modules rather than the primary flight stick; keep primary weapon triggers off throttle/pedal modules.
+     4. **Primary Trigger Priority**: Reserve `button1` for high-frequency role actions (weapons on flight sticks; boost/brake/ping on 6DOF off-hand sticks).
+     5. **Paired Up/Down Polarity**: Pair opposite directions on rockers, encoders, and scroll wheels with symmetrical Increase/Decrease or Forward/Back steps.
+     6. **Destructive Action Guard**: Guard `v_eject`, `v_self_destruct`, `v_jettison_cargo`, and `player_suicide` with `hold`, `delayed_press`, `double_tap`, or a modifier chord.
 
 ---
 

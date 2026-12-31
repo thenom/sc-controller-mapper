@@ -54,14 +54,14 @@ const mockVkbRight: ResolvedJoystickDevice = {
 const mockUnmatchedDevice: ResolvedJoystickDevice = {
   type: 'joystick',
   instance: 1,
-  productName: 'T.16000M {B10A044F-0000-0000-0000-504944564944}',
-  displayName: 'T.16000M',
+  productName: 'Custom USB Button Box {1234ABCD-0000-0000-0000-504944564944}',
+  displayName: 'Custom USB Button Box',
   inversions: {},
   isOrphan: false,
   bindingCount: 7,
   loadScreenRow: 1,
   loadScreenSource: 'header',
-  vidPid: { vid: '044f', pid: 'b10a' }
+  vidPid: { vid: 'abcd', pid: '1234' }
 };
 
 describe('JoystickVisualMapModal', () => {
@@ -239,14 +239,14 @@ describe('JoystickVisualMapModal', () => {
     );
 
     expect(screen.getByText(/Manual Layout Preview/i)).toBeInTheDocument();
-    expect(screen.getByText(/No Day-1 visual diagram automatically matched/i)).toBeInTheDocument();
+    expect(screen.getByText(/No built-in visual diagram automatically matched/i)).toBeInTheDocument();
     expect(screen.getByText(/→ Export: js2/i)).toBeInTheDocument();
 
     // Print / PDF button invokes window.print in zero-layout fallback, sets document.title, and cleans up on afterprint
     const prevTitle = document.title;
     fireEvent.click(screen.getByRole('button', { name: /Print \/ PDF/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
-    expect(document.title).toContain('T.16000M - Visual Binding Chart');
+    expect(document.title).toContain('Custom USB Button Box - Visual Binding Chart');
     act(() => {
       window.dispatchEvent(new Event('afterprint'));
     });
@@ -365,4 +365,3 @@ describe('JoystickVisualMapModal', () => {
     unmount();
   });
 });
-

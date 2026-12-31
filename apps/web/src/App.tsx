@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ActionMapsParser,
   ActionMapsExporter,
   LocalizationMerger,
+  extractModuleFromDocument,
   GAME_METADATA
 } from '@sc-mapping/parser';
 import {
@@ -14,7 +15,9 @@ import type {
   JoystickDeviceOption,
   ActionBinding,
   BindingInput,
-  ConflictDetails
+  ConflictDetails,
+  ControllerModule,
+  SavedRigPreset
 } from '@sc-mapping/shared-types';
 import { DeviceRack } from './components/DeviceRack';
 import { ConflictViewer } from './components/ConflictViewer';
@@ -24,6 +27,20 @@ import { HardwareInspector } from './components/HardwareInspector';
 import { HardwareGeneratorModal } from './components/HardwareGeneratorModal';
 import { JoystickVisualMapModal } from './components/JoystickVisualMapModal';
 import { GuideOverlayModal, type GuideSectionId } from './components/GuideOverlayModal';
+import {
+  RigCombiner,
+  DEFAULT_COMBINER_WORKBENCH,
+  type CombinerWorkbenchState
+} from './components/RigCombiner';
+import { ExtractModuleModal } from './components/ExtractModuleModal';
+import { WorkspaceBar } from './components/WorkspaceBar';
+import { defaultModuleCatalogProvider } from './utils/moduleCatalogProvider';
+import { validateProfileName } from './utils/profileNameValidation';
+import { evaluateWorkspaceErgonomics } from './utils/ergonomicsEvaluator';
+import {
+  getTemplatesByHardwareFamily,
+  matchDeviceToVisualTemplate
+} from './data/joystickLayouts';
 import { SupporterFuelBadge } from './components/MonetizationSlot';
 import { ReferralCodeCard } from './components/ReferralCodeCard';
 import { useGamepadListener } from './hooks/useGamepadListener';
@@ -60,6 +77,7 @@ import {
   Eye,
   BookOpen,
   Compass,
+  Combine,
   X
 } from 'lucide-react';
 
@@ -113,29 +131,144 @@ const SAMPLE_XML = `<?xml version="1.0" encoding="utf-8"?>
   </actionmap>
 </ActionMaps>`;
 
-export const App: React.FC = () => {
-  const [doc, setDoc] = useState<ActionMapsDocument | null>(() => {
-    try {
-      const parsed = ActionMapsParser.parseXML(SAMPLE_XML);
-      const merger = new LocalizationMerger();
-      merger.loadDictionary({
-        'v_pitch': 'Pitch (Elevator)',
-        'v_yaw': 'Yaw (Rudder)',
-        'v_roll': 'Roll (Ailerons)',
-        'v_boost': 'Engine Boost / Afterburner',
-        'v_space_brake': 'Space Brake',
-        'v_eject': 'Emergency Ejection',
-        'v_toggle_headlights': 'Exterior Ship Lights',
-        'v_attack_group1': 'Primary Weapon Group 1'
-      });
-      merger.enrichDocument(parsed);
-      return parsed;
-    } catch {
-      return null;
-    }
-  });
+const ACTIVE_WORKSPACE_STORAGE_NAME = 'scbind.activeWorkspace.v1';
 
-  const [activeTab, setActiveTab] = useState<'matrix' | 'inspector' | 'conflicts'>('matrix');
+function buildDefaultSampleDocument(): ActionMapsDocument | null {
+  try {
+    const parsed = ActionMapsParser.parseXML(SAMPLE_XML);
+    const merger = new LocalizationMerger();
+    merger.loadDictionary({
+      'v_pitch': 'Pitch (Elevator)',
+      'v_yaw': 'Yaw (Rudder)',
+      'v_roll': 'Roll (Ailerons)',
+      'v_boost': 'Engine Boost / Afterburner',
+      'v_space_brake': 'Space Brake',
+      'v_eject': 'Emergency Ejection',
+      'v_toggle_headlights': 'Exterior Ship Lights',
+      'v_attack_group1': 'Primary Weapon Group 1'
+    });
+    merger.enrichDocument(parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function buildBlankWorkspaceDocument(): ActionMapsDocument {
+  return {
+    version: 1,
+    optionsVersion: 2,
+    rebindVersion: 2,
+    profileName: 'Custom_Workspace',
+    customisationUIHeader: {
+      label: 'Custom_Workspace',
+      description: 'Blank Star Citizen workspace',
+      image: '',
+      devices: [
+        { type: 'keyboard', instance: 1 },
+        { type: 'mouse', instance: 1 }
+      ],
+      categories: [
+        '@ui_CCSeatGeneral',
+        '@ui_CCSpaceFlight',
+        '@ui_CCTurrets',
+        '@ui_CGLightControllerDesc',
+        '@ui_CCFPS',
+        '@ui_CCVehicle',
+        '@ui_CGEASpectator',
+        '@ui_CGUIGeneral',
+        '@ui_CGOpticalTracking',
+        '@ui_CGInteraction'
+      ]
+    },
+    devices: [
+      { type: 'keyboard', instance: 1 },
+      { type: 'mouse', instance: 1 }
+    ],
+    actionMaps: {}
+  };
+}
+
+function loadSavedActiveWorkspace(): { doc: ActionMapsDocument | null; source: string } | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_NAME);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { doc?: ActionMapsDocument; source?: string };
+    if (parsed && parsed.doc && typeof parsed.doc.profileName === 'string' && parsed.doc.actionMaps) {
+      return {
+        doc: parsed.doc,
+        source: parsed.source || 'Saved Workspace'
+      };
+    }
+  } catch {
+    // Ignore storage access or parse errors
+  }
+  return null;
+}
+
+function buildWorkspaceSlotModules(
+  targetDoc: ActionMapsDocument | null,
+  devices: ResolvedJoystickDevice[]
+): ControllerModule[] {
+  if (!targetDoc || devices.length === 0) return [];
+  return devices.map(dev => {
+    const match = matchDeviceToVisualTemplate(dev);
+    const family = match ? match.template.hardwareFamily : 'generic-joystick';
+    const preferredVariantId = match ? match.template.id : 'generic-joystick';
+    const compatibleVariantIds =
+      family !== 'generic-joystick'
+        ? getTemplatesByHardwareFamily(family).map(v => v.id)
+        : ['generic-joystick'];
+
+    const extracted = extractModuleFromDocument(targetDoc, dev.instance, {
+      id: `workspace-current-js${dev.instance}`,
+      name: `${dev.displayName || dev.productName} (Workspace js${dev.instance})`,
+      description: `Imported from active workspace "${targetDoc.profileName || 'Custom'}" (js${dev.instance}).`,
+      role: 'custom',
+      hardwareFamily: family,
+      preferredVariantId,
+      compatibleVariantIds,
+      source: 'workspace-current',
+      author: 'Active Workspace'
+    });
+
+    return {
+      ...extracted,
+      source: 'workspace-current',
+      status: 'complete'
+    };
+  });
+}
+
+function buildWorkbenchFromDocument(
+  targetDoc: ActionMapsDocument,
+  devices: ResolvedJoystickDevice[]
+): CombinerWorkbenchState {
+  const rawName = (targetDoc.profileName || '').trim();
+  const safeName = validateProfileName(rawName).valid ? rawName : 'Imported_Rig';
+  return {
+    profileName: safeName,
+    slots: devices.map((dev, idx) => {
+      const match = matchDeviceToVisualTemplate(dev);
+      return {
+        uid: `ws-slot-${dev.instance}-${Date.now()}-${idx}`,
+        slotInstance: idx + 1,
+        moduleId: `workspace-current-js${dev.instance}`,
+        targetVariantId: match ? match.template.id : 'generic-joystick'
+      };
+    }),
+    overlapResolutions: {}
+  };
+}
+
+export const App: React.FC = () => {
+  const initialWorkspace = useMemo(() => loadSavedActiveWorkspace(), []);
+  const [doc, setDoc] = useState<ActionMapsDocument | null>(() =>
+    initialWorkspace ? initialWorkspace.doc : buildDefaultSampleDocument()
+  );
+
+  const [activeTab, setActiveTab] = useState<'matrix' | 'inspector' | 'conflicts' | 'combiner'>('matrix');
   const [hardwareMapping, setHardwareMapping] = useState<Map<number, number>>(new Map());
   const [previewRemapped, setPreviewRemapped] = useState<boolean>(false);
   const [manualGamepadPairing, setManualGamepadPairing] = useState<Map<number, number>>(new Map());
@@ -145,7 +278,9 @@ export const App: React.FC = () => {
   const [lastDetectedInput, setLastDetectedInput] = useState<string | null>(null);
   const [isLoadingLive, setIsLoadingLive] = useState(false);
   const [daemonStatus, setDaemonStatus] = useState<string | null>(null);
-  const [activePreset, setActivePreset] = useState<string>('Dual VKB EVO Sample');
+  const [activePreset, setActivePreset] = useState<string>(() =>
+    initialWorkspace ? initialWorkspace.source : 'Dual VKB EVO Sample'
+  );
   const [deviceScope, setDeviceScope] = useState<string>('js'); // Default to joysticks
   const [inspectorDeviceIndex, setInspectorDeviceIndex] = useState<number>(0);
   const [inspectorSelectedInput, setInspectorSelectedInput] = useState<string | null>(null);
@@ -163,6 +298,50 @@ export const App: React.FC = () => {
   // Hardware Generator / Submission Studio Modal State
   const [isHardwareStudioOpen, setIsHardwareStudioOpen] = useState(false);
   const [visualMapDeviceInstance, setVisualMapDeviceInstance] = useState<number | null>(null);
+  const [extractModuleDeviceInstance, setExtractModuleDeviceInstance] = useState<number | null>(null);
+  const [combinerVisualPreview, setCombinerVisualPreview] = useState<{
+    doc: ActionMapsDocument;
+    device: ResolvedJoystickDevice;
+  } | null>(null);
+  const [catalogModules, setCatalogModules] = useState<ControllerModule[]>(() =>
+    defaultModuleCatalogProvider.listModules()
+  );
+  const [savedRigs, setSavedRigs] = useState<SavedRigPreset[]>(() =>
+    defaultModuleCatalogProvider.listSavedRigs()
+  );
+  const [combinerWorkbench, setCombinerWorkbench] = useState<CombinerWorkbenchState>(() => {
+    try {
+      const raw = window.localStorage.getItem('scbind.combinerWorkbench.v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<CombinerWorkbenchState>;
+        if (parsed && Array.isArray(parsed.slots) && typeof parsed.profileName === 'string') {
+          return {
+            profileName: parsed.profileName,
+            slots: parsed.slots,
+            overlapResolutions: parsed.overlapResolutions || {}
+          };
+        }
+      }
+    } catch {
+      // Ignore storage access errors and fall back to default workbench
+    }
+    return DEFAULT_COMBINER_WORKBENCH;
+  });
+  const handleCombinerWorkbenchChange = (
+    updater:
+      | CombinerWorkbenchState
+      | ((prev: CombinerWorkbenchState) => CombinerWorkbenchState)
+  ) => {
+    setCombinerWorkbench(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      try {
+        window.localStorage.setItem('scbind.combinerWorkbench.v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
+      return next;
+    });
+  };
   const [isContributorToolsOpen, setIsContributorToolsOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [guideSection, setGuideSection] = useState<GuideSectionId | null>(null);
@@ -179,10 +358,122 @@ export const App: React.FC = () => {
     return resolveDocumentJoysticks(doc);
   }, [doc]);
 
+  // Synthesize live ephemeral modules for every joystick in the active workspace
+  // so Rig Combiner can reflect imported XMLs, swap single sticks, or add new hardware.
+  const workspaceSlotModules = useMemo<ControllerModule[]>(() => {
+    return buildWorkspaceSlotModules(doc, joystickDevices);
+  }, [doc, joystickDevices]);
+
+  const combinerModules = useMemo<ControllerModule[]>(() => {
+    return [...workspaceSlotModules, ...catalogModules];
+  }, [workspaceSlotModules, catalogModules]);
+
+  const workspaceErgonomics = useMemo(() => {
+    return evaluateWorkspaceErgonomics(doc, joystickDevices);
+  }, [doc, joystickDevices]);
+
   const visualMapDevice = useMemo<ResolvedJoystickDevice | null>(() => {
+    if (combinerVisualPreview) return combinerVisualPreview.device;
     if (visualMapDeviceInstance === null) return null;
     return joystickDevices.find(d => d.instance === visualMapDeviceInstance) ?? null;
-  }, [joystickDevices, visualMapDeviceInstance]);
+  }, [joystickDevices, visualMapDeviceInstance, combinerVisualPreview]);
+
+  const extractModuleDevice = useMemo<ResolvedJoystickDevice | null>(() => {
+    if (extractModuleDeviceInstance === null) return null;
+    return joystickDevices.find(d => d.instance === extractModuleDeviceInstance) ?? null;
+  }, [joystickDevices, extractModuleDeviceInstance]);
+
+  const handleSaveLocalModule = (mod: ControllerModule) => {
+    const result = defaultModuleCatalogProvider.saveLocalModule(mod);
+    setCatalogModules(defaultModuleCatalogProvider.listModules());
+    return result;
+  };
+
+  const handleDeleteLocalModule = (id: string) => {
+    defaultModuleCatalogProvider.deleteLocalModule(id);
+    setCatalogModules(defaultModuleCatalogProvider.listModules());
+  };
+
+  const handleSaveRigPreset = (rig: SavedRigPreset) => {
+    defaultModuleCatalogProvider.saveRig(rig);
+    setSavedRigs(defaultModuleCatalogProvider.listSavedRigs());
+  };
+
+  const handleDeleteRigPreset = (id: string) => {
+    defaultModuleCatalogProvider.deleteRig(id);
+    setSavedRigs(defaultModuleCatalogProvider.listSavedRigs());
+  };
+
+  const handleLoadCombinedDocument = (combinedDoc: ActionMapsDocument, label: string) => {
+    setDoc(combinedDoc);
+    setHardwareMapping(new Map());
+    setPreviewRemapped(false);
+    setActivePreset(label);
+    handleCombinerWorkbenchChange(prev => ({
+      ...prev,
+      slots: prev.slots.map(s =>
+        s.moduleId.startsWith('workspace-current-js')
+          ? { ...s, moduleId: `workspace-current-js${s.slotInstance}` }
+          : s
+      )
+    }));
+    setActiveTab('matrix');
+  };
+
+  const handleRenameWorkspace = (nextName: string) => {
+    setDoc(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        profileName: nextName,
+        customisationUIHeader: prev.customisationUIHeader
+          ? { ...prev.customisationUIHeader, label: nextName }
+          : prev.customisationUIHeader
+      };
+    });
+  };
+
+  const handleClearWorkspace = () => {
+    setDoc(buildBlankWorkspaceDocument());
+    setHardwareMapping(new Map());
+    setPreviewRemapped(false);
+    setManualGamepadPairing(new Map());
+    setPairingTargetJs(null);
+    setActivePreset('Blank Workspace');
+    handleCombinerWorkbenchChange(prev =>
+      prev.slots.some(s => s.moduleId.startsWith('workspace-current-js'))
+        ? {
+            ...prev,
+            slots: prev.slots
+              .filter(s => !s.moduleId.startsWith('workspace-current-js'))
+              .map((s, idx) => ({ ...s, slotInstance: idx + 1 }))
+          }
+        : prev
+    );
+  };
+
+  const handleResetToSampleWorkspace = () => {
+    const sample = buildDefaultSampleDocument();
+    setDoc(sample);
+    setHardwareMapping(new Map());
+    setPreviewRemapped(false);
+    setManualGamepadPairing(new Map());
+    setPairingTargetJs(null);
+    setActivePreset('Dual VKB EVO Sample');
+  };
+
+  // Persist active workspace locally so work-in-progress survives page reloads
+  useEffect(() => {
+    if (!doc) return;
+    try {
+      window.localStorage.setItem(
+        ACTIVE_WORKSPACE_STORAGE_NAME,
+        JSON.stringify({ doc, source: activePreset })
+      );
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }, [doc, activePreset]);
 
   // Manual Browser-to-XML Gamepad Pairing handlers
   const handleManualPair = (browserIndex: number, xmlInstance: number) => {
@@ -389,8 +680,9 @@ export const App: React.FC = () => {
         } else {
           const parsed = ActionMapsParser.parseXML(content);
           setDoc(parsed);
+          const resolvedDevs = resolveDocumentJoysticks(parsed);
           const initialMap = new Map<number, number>();
-          resolveDocumentJoysticks(parsed).forEach(d => {
+          resolvedDevs.forEach(d => {
             initialMap.set(d.instance, d.instance);
           });
           setHardwareMapping(initialMap);
@@ -398,19 +690,30 @@ export const App: React.FC = () => {
           setManualGamepadPairing(new Map());
           setPairingTargetJs(null);
           setActivePreset(file.name);
+          if (resolvedDevs.length > 0) {
+            handleCombinerWorkbenchChange(buildWorkbenchFromDocument(parsed, resolvedDevs));
+          }
         }
       } catch (err: any) {
         alert(`Error parsing file: ${err.message}`);
       }
     };
     reader.readAsText(file);
+    e.target.value = '';
   };
 
-  // Export XML with device remapping applied
+  const workspaceNameValidation = useMemo(
+    () => validateProfileName(doc?.profileName),
+    [doc?.profileName]
+  );
+
+  // Export XML with device remapping applied (strictly requires a valid profile/filename)
   const handleExportXML = (): string | null => {
     if (!doc) return null;
+    const validation = validateProfileName(doc.profileName);
+    if (!validation.valid || !validation.exportFileName) return null;
     const xml = ActionMapsExporter.exportToXML(doc, hardwareMapping);
-    const fileName = `layout_${doc.profileName}_exported.xml`;
+    const fileName = validation.exportFileName;
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -641,7 +944,18 @@ export const App: React.FC = () => {
               <input type="file" accept=".xml,.json" onChange={handleFileUpload} className="hidden" />
             </label>
 
-            <button onClick={handleExportXML} className="btn-sci-fi" disabled={!doc} title="Export clean XML with device swaps applied">
+            <button
+              onClick={handleExportXML}
+              className="btn-sci-fi disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={!doc || !workspaceNameValidation.valid}
+              title={
+                !doc
+                  ? 'No active workspace to export'
+                  : !workspaceNameValidation.valid
+                    ? `Cannot export: ${workspaceNameValidation.error}`
+                    : `Export ${workspaceNameValidation.exportFileName} with device swaps applied`
+              }
+            >
               <Download className="w-4 h-4" />
               Export XML
             </button>
@@ -682,84 +996,21 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Profile Telemetry Bar */}
-      <div className="glass-panel p-3.5 mb-6 flex flex-wrap items-center justify-between gap-4 text-xs">
-        {/* Starter Presets (Templates) */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <Sparkles className="w-4 h-4 text-[#ffb700]" />
-          <div className="flex items-center gap-1.5 mr-1">
-            <span className="text-[#94a3b8] font-semibold uppercase tracking-wider text-[11px]">Starter Presets:</span>
-            <span className="text-[10px] text-[#64748b] hidden sm:inline" title="Ready-made sample Star Citizen XML profiles you can load to explore or customize">(Sample Profiles)</span>
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              onClick={() => handleLoadSamplePreset('vkb_evo_hosas_omni.xml', 'Dual VKB (Right + Omni Left)')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'Dual VKB (Right + Omni Left)'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Right VKB Gladiator EVO + Left Omni-Throttle (OTA)"
-            >
-              Dual VKB (Right + Omni Left OTA)
-            </button>
-            <button
-              onClick={() => handleLoadSamplePreset('dual_vkb_evo_hosas.xml', 'Dual VKB HOSAS')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'Dual VKB HOSAS'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Dual standard VKB Gladiator EVO flight sticks"
-            >
-              Dual VKB EVO (HOSAS)
-            </button>
-            <button
-              onClick={() => handleLoadSamplePreset('warthog_hotas_saitek_pedals.xml', 'Warthog HOTAS + Saitek Pedals')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'Warthog HOTAS + Saitek Pedals'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Thrustmaster HOTAS Warthog Stick + Dual Throttle + Saitek Pro Flight Rudder Pedals"
-            >
-              Warthog HOTAS + Saitek Pedals
-            </button>
-            <button
-              onClick={() => handleLoadSamplePreset('hotas_t16000m.xml', 'T.16000M HOTAS')}
-              className={`px-3 py-1 rounded font-mono font-semibold transition-all ${
-                activePreset === 'T.16000M HOTAS'
-                  ? 'bg-[#00f0ff] text-black font-bold shadow-[0_0_12px_rgba(0,240,255,0.4)]'
-                  : 'bg-[#090d15] text-[#94a3b8] border border-[#2d415f] hover:border-[#00f0ff]'
-              }`}
-              title="Starter template: Thrustmaster T.16000M Flight Stick + TWCS Throttle"
-            >
-              Thrustmaster T.16000M (HOTAS)
-            </button>
-          </div>
-        </div>
-
-        {/* HUD Metrics */}
-        <div className="flex items-center gap-4 font-mono text-xs text-[#94a3b8]">
-          <span>
-            Active Profile: <strong className="text-white font-bold">{activePreset}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Action Maps: <strong className="text-[#00f0ff]">{Object.keys(doc?.actionMaps || {}).length}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Total Actions: <strong className="text-[#00ff88]">{totalActionsCount}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Conflicts: <strong className={conflictReport?.hasFatalConflicts ? 'text-[#ff2a4b]' : 'text-[#00ff88]'}>
-              {conflictReport?.conflicts.length || 0}
-            </strong>
-          </span>
-        </div>
-      </div>
+      {/* Active Workspace Management & Live Telemetry Bar */}
+      <WorkspaceBar
+        doc={doc}
+        workspaceSource={activePreset}
+        joystickCount={joystickDevices.length}
+        totalActionsCount={totalActionsCount}
+        conflictReport={conflictReport}
+        ergonomicsReport={workspaceErgonomics}
+        activeTab={activeTab}
+        onRenameWorkspace={handleRenameWorkspace}
+        onClearWorkspace={handleClearWorkspace}
+        onResetToSample={handleResetToSampleWorkspace}
+        onOpenCombiner={() => setActiveTab('combiner')}
+        onOpenConflicts={() => setActiveTab('conflicts')}
+      />
 
       {/* Primary HUD Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-[#2d415f] mb-6">
@@ -792,6 +1043,18 @@ export const App: React.FC = () => {
               {conflictReport.conflicts.length}
             </span>
           )}
+        </button>
+
+        <button
+          data-testid="tab-rig-combiner"
+          onClick={() => setActiveTab('combiner')}
+          className={`hud-tab ${activeTab === 'combiner' ? 'hud-tab-active' : 'hud-tab-inactive'}`}
+        >
+          <Combine className="w-4 h-4" />
+          Rig Combiner
+          <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-[rgba(0,240,255,0.2)] text-[#00f0ff]">
+            {catalogModules.length}
+          </span>
         </button>
       </div>
 
@@ -873,6 +1136,7 @@ export const App: React.FC = () => {
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
               onOpenVisualMap={setVisualMapDeviceInstance}
+              onExtractModule={setExtractModuleDeviceInstance}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
               onOpenGuide={setGuideSection}
             />
@@ -942,6 +1206,7 @@ export const App: React.FC = () => {
               onManualPair={handleManualPair}
               onClearPairing={handleClearPairing}
               onOpenVisualMap={setVisualMapDeviceInstance}
+              onExtractModule={setExtractModuleDeviceInstance}
               onOpenHardwareStudio={() => setIsHardwareStudioOpen(true)}
               onOpenGuide={setGuideSection}
             />
@@ -965,6 +1230,46 @@ export const App: React.FC = () => {
             hardwareMapping={hardwareMapping}
             previewRemapped={effectivePreviewRemapped}
             onOpenGuide={setGuideSection}
+          />
+        </div>
+      )}
+
+      {/* TAB 4: Mix-and-Match Rig Combiner & Local Module Library */}
+      {activeTab === 'combiner' && (
+        <div>
+          <RigCombiner
+            modules={combinerModules}
+            savedRigs={savedRigs}
+            activeWorkspaceDoc={doc}
+            activeWorkspaceLabel={activePreset}
+            workbench={combinerWorkbench}
+            onWorkbenchChange={handleCombinerWorkbenchChange}
+            onLoadCombinedDocument={handleLoadCombinedDocument}
+            onSaveLocalModule={mod => {
+              handleSaveLocalModule(mod);
+            }}
+            onDeleteLocalModule={handleDeleteLocalModule}
+            onSaveRig={handleSaveRigPreset}
+            onDeleteRig={handleDeleteRigPreset}
+            onPreviewModuleVisualMap={(slotDoc, mod) => {
+              const resolved = resolveDocumentJoysticks(slotDoc)[0];
+              if (resolved) {
+                setCombinerVisualPreview({ doc: slotDoc, device: resolved });
+              } else {
+                setCombinerVisualPreview({
+                  doc: slotDoc,
+                  device: {
+                    ...mod.deviceOptions,
+                    displayName: mod.name,
+                    isOrphan: false,
+                    bindingCount: 0,
+                    loadScreenRow: 1,
+                    loadScreenSource: 'header',
+                    vidPid: null
+                  }
+                });
+              }
+            }}
           />
         </div>
       )}
@@ -1187,19 +1492,36 @@ export const App: React.FC = () => {
       {/* Visual Joystick Binding Map Modal (rendered before BindingEditorModal so inline action edits layer on top) */}
       <JoystickVisualMapModal
         isOpen={visualMapDevice !== null}
-        onClose={() => setVisualMapDeviceInstance(null)}
-        device={visualMapDevice}
-        doc={doc}
-        conflictReport={conflictReport}
-        hardwareMapping={hardwareMapping}
-        previewRemapped={effectivePreviewRemapped}
-        onEditAction={(mapName, action) => {
-          setEditingTarget({ mapName, action });
+        onClose={() => {
+          setVisualMapDeviceInstance(null);
+          setCombinerVisualPreview(null);
         }}
+        device={visualMapDevice}
+        doc={combinerVisualPreview ? combinerVisualPreview.doc : doc}
+        conflictReport={combinerVisualPreview ? null : conflictReport}
+        hardwareMapping={combinerVisualPreview ? new Map() : hardwareMapping}
+        previewRemapped={combinerVisualPreview ? false : effectivePreviewRemapped}
+        onEditAction={
+          combinerVisualPreview
+            ? undefined
+            : (mapName, action) => {
+                setEditingTarget({ mapName, action });
+              }
+        }
         onSelectAction={(actionName) => {
+          setCombinerVisualPreview(null);
           setSearchQuery(actionName);
           setActiveTab('matrix');
         }}
+      />
+
+      {/* Extract Single-Device Role Module Modal */}
+      <ExtractModuleModal
+        isOpen={extractModuleDevice !== null}
+        onClose={() => setExtractModuleDeviceInstance(null)}
+        doc={doc}
+        device={extractModuleDevice}
+        onSaveModule={handleSaveLocalModule}
       />
 
       {/* Interactive Binding Editor Modal */}

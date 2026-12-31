@@ -317,9 +317,11 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
     await page.keyboard.press('Escape');
     await expect(modal).not.toBeVisible();
 
-    // Switch to Dual VKB Omni preset and verify Omni Left OTA auto-detects on js2
-    await page.getByRole('button', { name: /Dual VKB \(Right \+ Omni Left OTA\)/i }).click();
-    await expect(page.getByTestId('open-visual-map-js2')).toContainText('VKB EVO Omni (OTA)');
+    // Load Dual VKB Omni recipe via Rig Combiner into Active Workspace and verify Omni Left OTA auto-detects on js2
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-vkb-hosas-omni').click();
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('VKB EVO Omni Left (OTA)');
     await page.getByTestId('open-visual-map-js2').click();
     await expect(modal.locator('img[src="/images/hardware/vkb-gladiator-evo-omni.png"]')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -405,5 +407,154 @@ test.describe('Star Citizen Keybinding Architect — Advanced E2E Workflows', ()
 
     // App stays responsive and still displays previously loaded valid profile
     await expect(page.getByText('custom_snapshot.json')).toBeVisible();
+  });
+
+  test('combines cross-brand controller modules in Rig Combiner, flags <addbind> overlap warnings, loads into workspace, and exports combined XML', async ({ page }) => {
+    // 1. Switch to the Rig Combiner tab
+    await page.getByTestId('tab-rig-combiner').click();
+    await expect(page.getByTestId('rig-combiner-panel')).toBeVisible();
+
+    // 2. Default recipe is VKB EVO Right (Pedals-Paired) + Warthog Throttle + Saitek Pedals (Yaw)
+    await expect(page.getByTestId('combiner-slot-js1')).toBeVisible();
+    await expect(page.getByTestId('combiner-slot-js2')).toBeVisible();
+    await expect(page.getByTestId('combiner-slot-js3')).toBeVisible();
+    await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
+
+    // 3. Cross-module overlaps (Boost & Spacebrake across Warthog Throttle + Saitek Pedals) default to <addbind> + Warning
+    await expect(page.getByTestId('combiner-overlaps-panel')).toBeVisible();
+    await expect(page.getByTestId('overlap-row-v_space_brake')).toBeVisible();
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('2');
+
+    // 4. Customize profile name + switch Spacebrake overlap to Use js3 Only and confirm warning count drops from 2 -> 1
+    await page.getByTestId('combiner-profile-name-input').fill('My_Custom_Hybrid_Rig');
+    await page.getByTestId('overlap-select-v_space_brake').selectOption('slot:3');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('1');
+
+    // 5. Export combined XML directly and verify 3 cross-brand controllers + rewritten jsX_ prefixes
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('export-combined-xml-btn').click();
+    const download = await downloadPromise;
+    const xmlContent = fs.readFileSync((await download.path())!, 'utf-8');
+    expect(xmlContent).toContain('VKBsim Gladiator EVO R');
+    expect(xmlContent).toContain('Throttle - HOTAS Warthog');
+    expect(xmlContent).toContain('Saitek Pro Flight Rudder Pedals');
+    expect(xmlContent).toContain('input="js1_y"');
+    expect(xmlContent).toContain('input="js2_z"');
+    expect(xmlContent).toContain('input="js3_rotz"');
+
+    // 6. Load combined rig into active Workspace and verify DeviceRack shows all 3 devices
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js1' })).toBeVisible();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js2' })).toBeVisible();
+    await expect(page.locator('[draggable="true"]').filter({ hasText: 'XML ID: js3' })).toBeVisible();
+
+    // 6b. Switch back to Rig Combiner tab and confirm assigned rig, profile name, and overlap resolution were preserved
+    await page.getByTestId('tab-rig-combiner').click();
+    await expect(page.getByTestId('combiner-profile-name-input')).toHaveValue('My_Custom_Hybrid_Rig');
+    await expect(page.getByTestId('overlap-select-v_space_brake')).toHaveValue('slot:3');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('1');
+    await page.getByRole('button', { name: /Keybinding Matrix/i }).click();
+
+    // 7. Extract js2 (Warthog Throttle, whose Spacebrake was moved to js3) -> Completeness Gate flags Local Draft Only!
+    await page.getByTestId('extract-module-js2').click();
+    await expect(page.getByTestId('extract-module-modal')).toBeVisible();
+    await expect(page.getByTestId('extract-completeness-gate')).toContainText('Local Draft Only');
+    await expect(page.getByTestId('extract-completeness-gate')).toContainText('Missing core role essentials: Spacebrake');
+    await page.getByTestId('extract-module-name-input').fill('My Draft Warthog Throttle');
+    await page.getByTestId('save-extracted-module-btn').click();
+    await expect(page.getByTestId('extract-module-saved-notice')).toContainText('Local Draft');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // 8. Extract js1 (VKB EVO Right, intact) as Pedals-Paired Flight Stick -> passes >=80% Completeness Gate!
+    await page.getByTestId('extract-module-js1').click();
+    await expect(page.getByTestId('extract-module-modal')).toBeVisible();
+    await page.getByTestId('extract-module-role-select').selectOption('flight-primary-pedals');
+    await expect(page.getByTestId('extract-completeness-gate')).toContainText('Passes — Complete Module');
+    await page.getByTestId('extract-module-name-input').fill('My Extracted VKB EVO Right');
+    await page.getByTestId('save-extracted-module-btn').click();
+    await expect(page.getByTestId('extract-module-saved-notice')).toContainText('Complete Local Module');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // 9. Test newly added cross-brand VKB EVO + T.16000M (6DOF HOSAS) recipe & T.16000M Visual Binding Map
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-vkb-t16000m-hosas').click();
+    await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('T.16000M FCS');
+    await page.getByTestId('open-visual-map-js2').click();
+    await expect(page.locator('img[src="/images/hardware/t16000m-fcs.png"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 10. Test Dual VIRPIL Constellation ALPHA HOSAS recipe & Right/Left Visual Binding Maps
+    await page.getByTestId('tab-rig-combiner').click();
+    await page.getByTestId('recipe-recipe-dual-virpil-alpha-hosas').click();
+    await expect(page.getByTestId('combiner-fatal-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-warning-count')).toHaveText('0');
+    await expect(page.getByTestId('combiner-readiness-score')).toHaveText('100%');
+    await page.getByTestId('load-combined-rig-btn').click();
+    await expect(page.getByTestId('open-visual-map-js1')).toContainText('VIRPIL ALPHA Right');
+    await expect(page.getByTestId('open-visual-map-js2')).toContainText('VIRPIL ALPHA Left');
+    await page.getByTestId('open-visual-map-js1').click();
+    await expect(page.locator('img[src="/images/hardware/virpil-alpha-right.png"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
+  test('reflects an imported XML in Rig Combiner as Custom (Imported) slots, adds new hardware, and preserves KBM bindings on export', async ({ page }) => {
+    const importedXml = `<?xml version="1.0" encoding="utf-8"?>
+<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="Imported_Dual_VKB">
+  <options type="joystick" instance="1" Product="VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}"/>
+  <options type="joystick" instance="2" Product="VKBsim Gladiator EVO L   {0201231D-0000-0000-0000-504944564944}"/>
+  <actionmap name="spaceship_movement">
+    <action name="v_pitch"><rebind input="js1_y"/></action>
+    <action name="v_yaw"><rebind input="js1_x"/></action>
+    <action name="v_roll"><rebind input="js1_rotz"/></action>
+    <action name="v_strafe_longitudinal"><rebind input="js2_y"/></action>
+    <action name="v_afterburner"><rebind input="js2_button1"/></action>
+    <action name="v_space_brake"><rebind input="js2_button2"/></action>
+  </actionmap>
+  <actionmap name="spaceship_weapons">
+    <action name="v_attack_group1"><rebind input="js1_button1"/></action>
+  </actionmap>
+  <actionmap name="player">
+    <action name="attack1"><rebind input="mo1_mouse1"/></action>
+    <action name="jump"><rebind input="kb1_space"/></action>
+  </actionmap>
+</ActionMaps>`;
+
+    // 1. Import XML into Workspace
+    const fileInput = page.locator('input[type="file"]').first();
+    await fileInput.setInputFiles({
+      name: 'Imported_Dual_VKB.xml',
+      mimeType: 'text/xml',
+      buffer: Buffer.from(importedXml, 'utf-8')
+    });
+
+    // 2. Switch to Rig Combiner and verify imported sticks are automatically reflected as Custom (Imported)
+    await page.getByTestId('tab-rig-combiner').click();
+    await expect(page.getByTestId('combiner-profile-name-input')).toHaveValue('Imported_Dual_VKB');
+    await expect(page.getByTestId('slot-workspace-badge-js1')).toBeVisible();
+    await expect(page.getByTestId('slot-workspace-badge-js2')).toBeVisible();
+    await expect(page.getByTestId('combiner-slot-js1')).toContainText('Custom (Imported)');
+    await expect(page.getByTestId('preserved-kbm-notice')).toContainText('2');
+
+    // 3. Add a newly acquired hardware piece (Saitek Pedals as js3)
+    await page.getByTestId('add-combiner-slot-btn').click();
+    await page.getByTestId('slot-module-select-js3').selectOption('starter-saitek-pedals-yaw');
+    await expect(page.getByTestId('combiner-slot-js3')).toBeVisible();
+
+    // 4. Export combined XML and verify original Product GUIDs, new js3 pedals, and preserved KBM binds
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('export-combined-xml-btn').click();
+    const download = await downloadPromise;
+    const xmlContent = fs.readFileSync((await download.path())!, 'utf-8');
+    expect(xmlContent).toContain('VKBsim Gladiator EVO R   {0200231D-0000-0000-0000-504944564944}');
+    expect(xmlContent).toContain('VKBsim Gladiator EVO L   {0201231D-0000-0000-0000-504944564944}');
+    expect(xmlContent).toContain('Saitek Pro Flight Rudder Pedals');
+    expect(xmlContent).toContain('input="js3_rotz"');
+    expect(xmlContent).toContain('input="mo1_mouse1"');
+    expect(xmlContent).toContain('input="kb1_space"');
   });
 });
