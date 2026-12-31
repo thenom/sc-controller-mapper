@@ -275,6 +275,20 @@ function partitionPhysicalSubControls(
       }));
     }
   }
+  // Dual-mode POV hat / analog ministick controls (e.g. VKB Gladiator EVO A1) switch
+  // between digital POV mode (hat1_*) and analog axis mode (rotx/roty) via hardware toggle.
+  // Evaluate digital POV bindings separately from analog ministick axes.
+  if (ctrl.controlType === 'hat8') {
+    const analogSlots = ctrl.slots.filter(s => /^(rot)?[xyz]$|^slider\d+$/i.test(s.primaryCode));
+    const digitalSlots = ctrl.slots.filter(s => !/^(rot)?[xyz]$|^slider\d+$/i.test(s.primaryCode));
+    if (analogSlots.length > 0 && digitalSlots.length > 0) {
+      return [
+        { id: `${ctrl.id}-pov`, title: `${ctrl.title} (POV Mode)`, slots: digitalSlots },
+        { id: `${ctrl.id}-analog`, title: `${ctrl.title} (Analog Mode)`, slots: analogSlots }
+      ];
+    }
+  }
+
   return [{ id: ctrl.id, title: ctrl.title, slots: ctrl.slots }];
 }
 
@@ -639,7 +653,7 @@ function inferDeviceRole(
       const boundHere = action.inputs.some(i => i.devicePrefix === targetPrefix && i.hardwareKey);
       if (!boundHere) continue;
       if (action.name === 'v_pitch' || action.name === 'v_roll') hasPitchOrRoll = true;
-      if (action.name === 'v_strafe_longitudinal') hasLongitudinalStrafe = true;
+      if (action.name.startsWith('v_strafe_longitudinal')) hasLongitudinalStrafe = true;
     }
   }
 

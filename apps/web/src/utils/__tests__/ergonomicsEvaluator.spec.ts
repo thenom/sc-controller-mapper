@@ -338,7 +338,16 @@ describe('ergonomicsEvaluator', () => {
           name: 'spaceship_targeting_advanced',
           actions: {
             v_target_under_reticle: { name: 'v_target_under_reticle', inputs: [makeBinding('button6')] },
-            v_target_cycle_hostile_fwd: { name: 'v_target_cycle_hostile_fwd', inputs: [makeBinding('button7')] }
+            v_target_cycle_hostile_fwd: { name: 'v_target_cycle_hostile_fwd', inputs: [makeBinding('button7')] },
+            // VKB dual-mode A1: digital POV hat for Targeting + analog ministick (rotx/roty) for Freelook
+            v_target_cycle_all_fwd: { name: 'v_target_cycle_all_fwd', inputs: [makeBinding('hat1_up')] }
+          }
+        },
+        spaceship_view: {
+          name: 'spaceship_view',
+          actions: {
+            v_view_yaw: { name: 'v_view_yaw', inputs: [makeBinding('rotx')] },
+            v_view_pitch: { name: 'v_view_pitch', inputs: [makeBinding('roty')] }
           }
         },
         // Non-spaceship domains (Turret / On-Foot / Ground Vehicle) must not trigger cockpit HOTAS warnings
